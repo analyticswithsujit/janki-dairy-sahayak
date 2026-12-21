@@ -21,10 +21,12 @@ from app.config import get_settings
 
 log = logging.getLogger(__name__)
 
-ORDER_COLS = ["Order #", "Tareekh", "Customer", "Phone", "Jagah", "Saaman", "Kul (₹)", "Advance (₹)",
+ORDER_COLS = ["Order #", "Tareekh", "Customer", "Phone", "Jagah", "Delivery pata", "Saaman", "Kul (₹)", "Advance (₹)",
               "Advance mila (₹)", "Status", "Delivery / Pickup", "Customer ne pakka kiya", "Channel"]
 ORDER_SQL = """
 select o.id, o.due_date, c.name, c.phone, c.locality,
+       case when o.fulfilment = 'delivery' then concat_ws(', landmark: ', coalesce(o.delivery_address, c.address),
+                                                         c.landmark) else '' end,
        string_agg(trim_scale(oi.qty)::text || case when p.unit = 'kg' then ' kg ' else ' pkt ' end
                   || p.name_en, ', ' order by oi.id) as items,
        o.total_paise / 100.0, o.advance_required_paise / 100.0, o.advance_paid_paise / 100.0,
@@ -45,16 +47,29 @@ def _tables(conn: psycopg.Connection, today: date) -> dict[str, tuple[list[str],
     soon = rows(ORDER_SQL.format(where="o.due_date between %s and %s and o.status not in ('cancelled','released')",
                                  order="asc"), today, today + timedelta(days=1))
     recent = rows(ORDER_SQL.format(where="o.due_date >= %s", order="desc"), today - timedelta(days=120))
-    customers = rows("""select name, phone, segment, locality, fulfilled_count, no_show_count,
-                               trust_score(fulfilled_count, no_show_count)
-                        from customers order by name""")
+    customers = rows("""select name, phone, segment,
+                               case when profile_done_at is null then 'Jaankari baaki'
+                                    else case tier when 'regular' then 'Regular ⭐' when 'naya' then 'Naya'
+                                                   when 'dhyan_dein' then 'Dhyan dein' else 'Normal' end end,
+                               locality, address, landmark, distance_km,
+                               case when delivers_here then 'haan' else 'pickup' end,
+                               fulfilled_count, no_show_count, trust, created_at::date
+                        from customer_profile order by name""")
+    areas = rows("""select l.name, l.distance_km,
+                           case when l.distance_km <= (select (value #>> '{}')::numeric from settings
+                                                       where key = 'delivery_radius_km') then 'haan' else 'pickup' end,
+                           count(c.id)
+                      from localities l left join customers c on c.locality = l.name
+                     group by l.name, l.distance_km order by l.distance_km, l.name""")
     stock = rows("select name_en, name_hi, unit, price_paise / 100.0, stock_qty, "
                  "coalesce(no_advance_max_qty::text, 'setting') from products where active order by item, name_en")
     return {
         "Aaj aur Kal": (ORDER_COLS, soon),
         "Sabhi Orders": (ORDER_COLS, recent),
-        "Customers": (["Naam", "Phone", "Type", "Jagah", "Orders poore", "No-show", "Bharosa (0-1)"], customers),
+        "Customers": (["Naam", "Phone", "Type", "Grahak", "Area", "Pata", "Landmark", "Doori (km)", "Delivery",
+                       "Orders poore", "No-show", "Bharosa (0-1)", "Pehli baar"], customers),
         "Maal aur Rate": (["Item", "Naam (Hindi)", "Unit", "Rate (₹)", "Stock", "Bina advance max"], stock),
+        "Delivery area": (["Area", "Doori (km)", "Delivery", "Customers"], areas),
     }
 
 

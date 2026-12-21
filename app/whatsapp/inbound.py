@@ -53,8 +53,9 @@ def find_or_register(conn: psycopg.Connection, phone: str, profile_name: str | N
     if c:
         return c
     return conn.execute(
-        "insert into customers (name, phone, segment, locality, language) values (%s, %s, 'home', 'WhatsApp', 'hinglish') "
-        "returning id, name, language", ((profile_name or "WhatsApp customer")[:80], phone)).fetchone()
+        "insert into customers (name, phone, segment, locality, language, profile_done_at) "
+        "values (%s, %s, 'home', 'WhatsApp', 'hinglish', null) returning id, name, language",
+        ((profile_name or "WhatsApp customer")[:80], phone)).fetchone()   # details are asked before the first order
 
 
 REMINDER_REPLIES = {

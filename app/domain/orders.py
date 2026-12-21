@@ -97,12 +97,27 @@ def quote_order(conn: psycopg.Connection, p: Principal, lines: list[RequestedLin
         nam = prod["no_advance_max_qty"]
         plines.append(Line(sku, qty, Decimal(nam) if nam is not None else None))
 
+    # Delivery goes to the saved address, and only inside the delivery radius; otherwise pickup.
+    prof = conn.execute("select address, landmark, locality, distance_km, delivers_here from customer_profile "
+                        "where id = %s", (cust["id"],)).fetchone()
+    delivery_note, address = None, None
+    if fulfilment == "delivery":
+        if prof["delivers_here"]:
+            address = prof["address"] + (f" (landmark: {prof['landmark']})" if prof["landmark"] else "")
+        else:
+            fulfilment = "pickup"
+            delivery_note = {"locality": prof["locality"],
+                             "distance_km": str(prof["distance_km"]) if prof["distance_km"] is not None else None,
+                             "radius_km": str(conn.execute("select value #>> '{}' as v from settings "
+                                                           "where key = 'delivery_radius_km'").fetchone()["v"])}
+
     event = cust["segment"] == "event" if is_event is None else is_event
     ps, _ = _policy_settings(conn)
     adv = decide_advance(plines, total, event, cust["fulfilled_count"], cust["no_show_count"], ps)
     payload = {
         "customer_id": cust["id"], "customer_name": cust["name"], "due_date": due_date.isoformat(),
-        "fulfilment": fulfilment, "is_event": event, "is_bulk": adv.is_bulk, "lines": out_lines,
+        "fulfilment": fulfilment, "delivery_address": address, "delivery_note": delivery_note,
+        "is_event": event, "is_bulk": adv.is_bulk, "lines": out_lines,
         "total_paise": total, "advance_required_paise": adv.required_paise, "advance_reasons": adv.reasons,
         "trust_score": trust_score(cust["fulfilled_count"], cust["no_show_count"]),
         "no_advance_max_kg": str(ps.no_advance_max_kg), "advance_pct": str(ps.advance_pct),
@@ -135,10 +150,10 @@ def confirm_order(conn: psycopg.Connection, p: Principal, quote_id: str, channel
             if ok is None:
                 raise OrderError("out_of_stock", ln["sku"])
     oid = conn.execute(
-        """insert into orders (customer_id, status, channel, fulfilment, due_date, is_bulk, is_event, total_paise,
-             advance_required_paise) values (%s,'placed',%s,%s,%s,%s,%s,%s,%s) returning id""",
-        (pl["customer_id"], channel, pl["fulfilment"], due, pl["is_bulk"], pl["is_event"], pl["total_paise"],
-         pl["advance_required_paise"])).fetchone()["id"]
+        """insert into orders (customer_id, status, channel, fulfilment, delivery_address, due_date, is_bulk, is_event,
+             total_paise, advance_required_paise) values (%s,'placed',%s,%s,%s,%s,%s,%s,%s,%s) returning id""",
+        (pl["customer_id"], channel, pl["fulfilment"], pl.get("delivery_address"), due, pl["is_bulk"], pl["is_event"],
+         pl["total_paise"], pl["advance_required_paise"])).fetchone()["id"]
     with conn.cursor() as cur:
         cur.executemany("insert into order_items (order_id, product_id, qty, unit_price_paise, line_total_paise) "
                         "values (%s,%s,%s,%s,%s)",
@@ -180,7 +195,7 @@ def list_orders(conn: psycopg.Connection, p: Principal, status: str | None = Non
     cols = ("o.id, o.status, o.due_date, o.fulfilment, o.total_paise, o.advance_required_paise, "
             "o.advance_paid_paise, c.name as customer_name, c.locality")
     if p.role is not Role.CUSTOMER:
-        cols += ", c.phone"
+        cols += ", c.phone, coalesce(o.delivery_address, c.address) as address, c.landmark"
     return conn.execute(f"select {cols} from orders o join customers c on c.id = o.customer_id "
                         f"where {' and '.join(where)} order by o.due_date desc, o.id desc limit %s",
                         (*args, min(limit, 200))).fetchall()

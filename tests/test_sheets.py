@@ -11,13 +11,13 @@ pytestmark = pytest.mark.db
 def test_excel_has_the_shopkeepers_sheets(app_conn, tmp_path):
     path = export_excel(app_conn, tmp_path / "orders.xlsx", date.today())
     wb = load_workbook(path)
-    assert wb.sheetnames == ["Aaj aur Kal", "Sabhi Orders", "Customers", "Maal aur Rate"]
+    assert wb.sheetnames == ["Aaj aur Kal", "Sabhi Orders", "Customers", "Maal aur Rate", "Delivery area"]
     orders = wb["Sabhi Orders"]
     assert [c.value for c in orders[1]][:3] == ["Order #", "Tareekh", "Customer"]
     assert orders.max_row > 100 and orders.freeze_panes == "A2"
     first = [c.value for c in orders[2]]
-    assert " kg " in first[5] or " pkt " in first[5]      # items written in words, e.g. "2.5 kg Malai paneer"
-    assert isinstance(first[6], int | float)               # rupees as numbers, so SUM() works in Excel
+    assert " kg " in first[6] or " pkt " in first[6]      # items written in words, e.g. "2.5 kg Malai paneer"
+    assert isinstance(first[7], int | float)               # rupees as numbers, so SUM() works in Excel
     assert wb["Customers"].max_row == app_conn.execute("select count(*) n from customers").fetchone()["n"] + 1
 
 
@@ -31,7 +31,7 @@ def test_new_order_appears_after_export(app_conn, tmp_path):
     o = confirm_order(app_conn, p, quote_order(app_conn, p, [RequestedLine("ghee", Decimal(1))],
                                                date.today() + timedelta(days=1))["quote_id"])
     wb = load_workbook(export_excel(app_conn, tmp_path / "o.xlsx"))
-    rows = {r[0].value: r[5].value for r in wb["Aaj aur Kal"].iter_rows(min_row=2)}
+    rows = {r[0].value: r[6].value for r in wb["Aaj aur Kal"].iter_rows(min_row=2)}
     assert o["id"] in rows
 
 
@@ -46,7 +46,7 @@ def test_half_kilo_is_written_as_half_not_rounded(app_conn, tmp_path):
     o = confirm_order(app_conn, p, quote_order(app_conn, p, [RequestedLine("ghee", Decimal("0.5"))],
                                                date.today() + timedelta(days=1))["quote_id"])
     wb = load_workbook(export_excel(app_conn, tmp_path / "h.xlsx"))
-    rows = {r[0].value: r[5].value for r in wb["Aaj aur Kal"].iter_rows(min_row=2)}
+    rows = {r[0].value: r[6].value for r in wb["Aaj aur Kal"].iter_rows(min_row=2)}
     assert rows[o["id"]].startswith("0.5 kg ")
 
 

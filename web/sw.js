@@ -1,5 +1,5 @@
 // Service worker: offline shell + cached catalog. API calls always go to the network.
-const CACHE = "janki-v2";
+const CACHE = "janki-v3";
 const SHELL = ["/", "/static/app.js", "/static/styles.css", "/static/manifest.webmanifest", "/static/icons/icon.svg"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))));
 self.addEventListener("activate", (e) =>

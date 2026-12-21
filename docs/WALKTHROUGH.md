@@ -197,9 +197,18 @@ ffmpeg and transcribed by Whisper; the reply starts with "🎙️ Suna: …" so 
 heard. Then the phone number finds the customer (a new number is registered), and the text goes to
 the **same agent** as the app. A "haan" with no order waiting is treated as the answer to a reminder.
 
+**New customers give details first.** A new number is registered with `profile_done_at = null`. Until
+that is filled, every message goes to a small state machine (`app/domain/onboarding.py`, state kept in
+`customers.onboarding`): name, then type, then full address, then landmark. The address is matched to
+an area in the `localities` table (English and Hindi spellings) to get the distance from the shop.
+The first message is kept in `pending_text` and quoted right after, so the customer never repeats the
+order. A delivery order uses the saved address; beyond `delivery_radius_km` it becomes pickup and the
+read-back says why. Because this lives in the agent, the app and voice get the same flow.
+
 **Excel for the shopkeeper.** After any order change, a debounced job (one rebuild per 3 seconds,
 however many orders arrive) writes `exports/janki_orders.xlsx` with openpyxl: "Aaj aur Kal", "Sabhi
-Orders", "Customers", "Maal aur Rate". It is written to a temp file and swapped in, so Excel never
+Orders", "Customers" (with Naya / Regular / Dhyan dein, full address and distance), "Maal aur Rate",
+"Delivery area". It is written to a temp file and swapped in, so Excel never
 opens a half-written file. It is one way, DB → sheet: the sheet is a view, not a second database.
 Full guide: [WHATSAPP_AND_EXCEL.md](WHATSAPP_AND_EXCEL.md).
 
@@ -269,6 +278,10 @@ Each phase was one commit with its tests, which is how you would show it in a pu
 **"Why not let the shopkeeper edit orders in Google Sheets?"** Two-way sync means two sources of
 truth, conflicts, and no role checks: anyone with the sheet link could change a price. The sheet is
 a read-only view; edits go through the API, which checks roles and keeps an audit trail.
+
+**"Why keep onboarding state in the database, not in memory?"** The server can restart, or run as
+several workers, between two WhatsApp messages. A column on the customer row survives both, and the
+step-by-step questions work over a channel that has no session.
 
 **"What if Meta sends the same webhook twice?"** It does, on timeouts. The message id is the primary
 key of `wa_inbound`; the second insert finds it and stops.

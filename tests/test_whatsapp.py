@@ -43,22 +43,39 @@ def ogg_bytes(seconds=1.0) -> bytes:
                            "-c:a", "libopus", "-f", "ogg", "pipe:1"], input=pcm, capture_output=True, check=True).stdout
 
 
-def test_new_number_is_registered_and_gets_a_readback_then_haan_orders(app_conn):
+def known_customer(conn, phone=PHONE, segment="home", locality="Boring Road"):
+    """A customer whose details the shop already has, so messages go straight to ordering."""
+    return conn.execute("insert into customers (name, phone, segment, locality, address) values "
+                        "('Known Customer', %s, %s, %s, '7, Shivpuri') returning id",
+                        ("+" + phone.lstrip("+"), segment, locality)).fetchone()["id"]
+
+
+def test_known_customer_gets_a_readback_then_haan_orders(app_conn):
     d, _ = deps()
+    cid = known_customer(app_conn)
     r1 = process_message(app_conn, d, text_msg("kal ke liye dhai kilo paneer", "wamid.1"), "Sita Devi")
-    assert "Sita Devi ji" in r1 and "2.5 kg Fresh paneer" in r1 and "pakka karein" in r1
-    cust = app_conn.execute("select id, segment from customers where phone = %s", ("+" + PHONE,)).fetchone()
-    assert cust["segment"] == "home"
+    assert "Known Customer ji" in r1 and "2.5 kg Fresh paneer" in r1 and "pakka karein" in r1
     r2 = process_message(app_conn, d, text_msg("haan", "wamid.2"))
     assert "pakka ho gaya" in r2
-    o = app_conn.execute("select channel, status from orders where customer_id=%s", (cust["id"],)).fetchone()
+    o = app_conn.execute("select channel, status from orders where customer_id=%s", (cid,)).fetchone()
     assert o == {"channel": "whatsapp", "status": "placed"}
     assert [m.to_phone for m in d.notifier.sent] == ["+" + PHONE] * 2
     assert all(m.template is None for m in d.notifier.sent)       # free-text session replies
 
 
+def test_new_number_is_registered_and_asked_for_details_first(app_conn):
+    d, _ = deps()
+    r = process_message(app_conn, d, text_msg("kal ke liye dhai kilo paneer", "wamid.n1"), "Sita Devi")
+    assert "swagat" in r and "'Sita Devi'" in r and "pakka karein" not in r
+    c = app_conn.execute("select segment, onboarding, pending_text, profile_done_at from customers where phone = %s",
+                         ("+" + PHONE,)).fetchone()
+    assert c == {"segment": "home", "onboarding": "name", "pending_text": "kal ke liye dhai kilo paneer",
+                 "profile_done_at": None}
+
+
 def test_duplicate_webhook_delivery_is_ignored(app_conn):
     d, _ = deps()
+    known_customer(app_conn)
     process_message(app_conn, d, text_msg("1 kilo ghee", "wamid.dup"))
     assert process_message(app_conn, d, text_msg("1 kilo ghee", "wamid.dup")) is None
     assert len(d.notifier.sent) == 1
@@ -66,6 +83,7 @@ def test_duplicate_webhook_delivery_is_ignored(app_conn):
 
 def test_voice_note_is_transcribed_and_echoed(app_conn):
     d, stt = deps("कल के लिए दो किलो पनीर")
+    known_customer(app_conn)
     mid = d.media.put(ogg_bytes(1.5))
     r = process_message(app_conn, d, {"from": PHONE, "id": "wamid.v1", "type": "audio",
                                       "audio": {"id": mid, "mime_type": "audio/ogg; codecs=opus"}})
@@ -116,7 +134,7 @@ def test_decode_ogg_to_16k():
 def test_simulator_end_to_end(client):
     phone = "+919812300777"
     r = client.post("/sim/whatsapp/text", json={"phone": phone, "name": "Sim User", "text": "namaste"})
-    assert r.status_code == 200 and "Janki Dairy Sahayak" in r.json()["replies"][0]
+    assert r.status_code == 200 and "swagat" in r.json()["replies"][0]     # new number: details first
     out = client.get("/sim/whatsapp/outbox", params={"phone": phone}).json()
     assert out["messages"][-1]["text"].startswith("Namaste ji")
 

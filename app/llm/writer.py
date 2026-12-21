@@ -48,7 +48,16 @@ def _advance_reason(reasons: list[str]) -> str:
 def template(intent: str, f: dict) -> str:
     if intent == "quote_readback":
         s = (f"{f['customer_name']} ji, aapka order: {_lines(f['lines'])}. Kul {rupees(f['total_paise'])}, "
-             f"{fmt_date(f['due_date'])} ko {'delivery' if f['fulfilment'] == 'delivery' else 'pickup'}.")
+             f"{fmt_date(f['due_date'])} ko {'delivery' if f['fulfilment'] == 'delivery' else 'pickup'}")
+        if f.get("delivery_address"):
+            s += f" is pate par: {f['delivery_address']}."
+        else:
+            s += "."
+        note = f.get("delivery_note")
+        if note:
+            s += (f" {note['locality']} ({note['distance_km']} km) tak delivery nahi hoti, delivery {note['radius_km']} km "
+                  f"tak hai, isliye dukaan se pickup rakha hai." if note["distance_km"] else
+                  f" {note['locality']} abhi hamari delivery list mein nahi hai, isliye dukaan se pickup rakha hai.")
         if f["advance_required_paise"]:
             s += (f" Yeh {_advance_reason(f['advance_reasons'])} hai, isliye {rupees(f['advance_required_paise'])} "
                   f"advance dena hoga.")

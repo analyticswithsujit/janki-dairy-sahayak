@@ -30,6 +30,36 @@ Customer's WhatsApp ──► Meta Cloud API ──► POST /webhooks/whatsapp  
 It is the same agent, the same database tools and the same grounding check as the app and the voice
 call. WhatsApp is only another door in. Code: `app/whatsapp/inbound.py`, `app/api/routers/shop.py`.
 
+## 1b. A new customer gives their details first
+
+The first time a number writes, nothing is quoted until the shop knows who it is serving. The
+assistant asks one short question at a time, and keeps the first message (usually the order) to
+read back as soon as the details are in, so the customer never repeats it:
+
+1. **Name**: if WhatsApp shows a profile name, the customer just says "haan".
+2. **Type**: 1 Ghar, 2 Restaurant / dhaba / hotel, 3 Shaadi / party / event. Event orders always pay an advance.
+3. **Full address**: house or flat, street, mohalla, area. The area is found in the `localities`
+   table (English or Hindi spelling) to get the distance from the shop. If no known area is in the
+   address, it asks "kaunsa area?".
+4. **Landmark** (or "nahi").
+
+Then:
+- **"Ghar bhej do" / "deliver to my place"** uses the saved address, and the read-back says where it
+  goes. If the area is beyond `delivery_radius_km` (8 km by default, a dashboard setting), the order
+  becomes pickup and the read-back says why.
+- **"Pata badlo"** changes the address any time.
+- **Naya / Regular / Dhyan dein**: computed from order history. 5+ kept orders with trust ≥ 0.8 is a
+  regular; repeated no-shows is "dhyan dein". The thresholds are settings.
+- Customers the shop adds itself are complete already; only self-registered numbers are asked.
+
+It is the same code for the app and voice, so a new app customer is asked the same way.
+Code: `app/domain/onboarding.py`, `db/migrations/006_customer_profile.sql`.
+
+The area distances are demo values for a shop near Ashok Rajpath. Change them in the
+`localities` table for the real shop.
+
+![](screenshots/9-whatsapp-new-customer.png)
+
 ## 2. Try it now with the simulator (no Meta account needed)
 
 Start the app as in [RUN_ON_WINDOWS.md](RUN_ON_WINDOWS.md), then open
@@ -40,7 +70,9 @@ Replies show as WhatsApp bubbles. Reminders, which WhatsApp sends as templates, 
 
 | Try this | What you should see |
 |---|---|
-| Pick **New number**, type `namaste, kal ke liye 6 kilo desi ghee chahiye` | Read-back with price, and "₹1,410 advance dena hoga" (over 5 kg, new customer) |
+| Pick **New number**, type `kal ke liye 2 kilo paneer ghar bhej dena` | Welcome, then name, type, address and landmark questions; then the read-back with your address |
+| Pick **New number** again, give a Danapur address, then order `ghar bhej do` | Pickup, with "Danapur (16.0 km) tak delivery nahi hoti" |
+| As a saved customer, type `kal ke liye 6 kilo desi ghee chahiye` | Read-back with price, and an advance if the customer is not yet a trusted regular |
 | Type `haan` | "Order number … pakka ho gaya" |
 | Click **Aaj 18:05 (reminder 2)** | The day-before reminder arrives as a template |
 | Reply `haan pakka` | "Order pakka", and the Excel column "Customer ne pakka kiya" turns to `haan` |
@@ -96,10 +128,11 @@ rebuilds **`exports/janki_orders.xlsx`** within about 3 seconds. Open it in Exce
 
 | Sheet | What is in it |
 |---|---|
-| **Aaj aur Kal** | Today's and tomorrow's orders: customer, phone, area, items in words ("2.5 kg Fresh paneer"), total, advance, status, delivery or pickup, whether the customer confirmed, and where the order came from |
+| **Aaj aur Kal** | Today's and tomorrow's orders: customer, phone, area, delivery address with landmark, items in words ("2.5 kg Fresh paneer"), total, advance, status, delivery or pickup, whether the customer confirmed, and where the order came from |
 | **Sabhi Orders** | Last 120 days and all future orders, with filters on every column |
-| **Customers** | Name, phone, area, trust score, orders kept and missed |
+| **Customers** | Name, phone, type, **Naya / Regular ⭐ / Dhyan dein**, area, full address, landmark, distance, delivery or pickup, orders kept and missed, trust score, first order date |
 | **Maal aur Rate** | Products, Hindi names, rates, stock |
+| **Delivery area** | Each area's distance from the shop, whether it gets home delivery, and how many customers live there |
 
 ![](screenshots/8-excel-orders.png)
 

@@ -167,7 +167,17 @@ async function loadShop() {
     " ", el("button", { className: "secondary", onclick: async () => { await api(`/shop/alerts/${a.id}/resolve`, { method: "POST" }); loadShop(); } }, "Ho gaya")))
     : [el("p", { className: "hint" }, "Koi alert nahi. Sab orders pakke hain.")]));
   table($("#settings"), [["Niyam", (s) => s.description], ["Value", (s) => JSON.stringify(s.value)]], settings);
+  loadCustomers();
   loadPrep();
+}
+const TIER = { regular: "Regular ⭐", naya: "Naya", normal: "Normal", dhyan_dein: "Dhyan dein", jaankari_baaki: "Jaankari baaki" };
+async function loadCustomers() {
+  const { tiers, newest } = await api("/shop/customers");
+  $("#tiers").replaceChildren(...Object.entries(tiers).map(([t, n]) => el("span", { className: "event" }, `${TIER[t] || t}: ${n}`)));
+  table($("#newest"), [["Naam", (c) => c.name], ["Type", (c) => c.segment], ["Grahak", (c) => c.details_done ? TIER[c.tier] : TIER.jaankari_baaki],
+    ["Pata", (c) => [c.address || "", c.landmark ? ` (landmark: ${c.landmark})` : ""].join("")],
+    ["Area", (c) => c.distance_km != null ? `${c.locality}, ${c.distance_km} km` : c.locality],
+    ["Delivery", (c) => (c.delivers_here ? "haan" : "pickup")], ["Phone", (c) => el("a", { href: `tel:${c.phone}` }, c.phone)]], newest);
 }
 async function loadPrep() {
   $("#prep").replaceChildren(el("tr", {}, el("td", {}, "Forecast ban raha hai…")));
@@ -197,7 +207,7 @@ async function loadDelivery() {
     return el("button", { onclick: async () => { await api(`/orders/${o.id}/status`, { method: "POST", body: JSON.stringify({ status: next }) }); loadDelivery(); } },
       next === "fulfilled" ? "Pahuncha diya" : "Nikal gaya");
   };
-  table($("#deliveries"), [["#", (o) => o.id], ["Naam", (o) => o.customer_name], ["Jagah", (o) => o.locality],
+  table($("#deliveries"), [["#", (o) => o.id], ["Naam", (o) => o.customer_name], ["Pata", (o) => [o.address || o.locality, o.landmark ? ` (landmark: ${o.landmark})` : ""].join("")],
     ["Phone", (o) => el("a", { href: `tel:${o.phone}` }, o.phone)], ["Kul", (o) => rupees(o.total_paise)], ["", act]], rows);
 }
 

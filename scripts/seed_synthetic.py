@@ -53,6 +53,10 @@ LAST = ["Kumar", "Singh", "Prasad", "Sinha", "Yadav", "Jha", "Mishra", "Sharma",
 LOCALITIES = ["Kankarbagh", "Boring Road", "Rajendra Nagar", "Patliputra Colony", "Bailey Road", "Danapur",
               "Kidwaipuri", "Ashok Rajpath", "Anisabad", "Bahadurpur", "Gardanibagh", "Patna City",
               "Kurji", "Fraser Road", "Saguna More"]
+LANES = ["Gali no. 2", "Gali no. 5", "Shivpuri", "Nehru Nagar", "Mahesh Nagar", "Road no. 4", "Pathak Tola",
+         "Krishna Apartment, Flat 3B", "Sai Enclave, Flat 204", "Lohanipur", "Chitragupta Nagar"]
+LANDMARKS = [None, "Hanuman mandir ke paas", "Sabji mandi ke saamne", "SBI ATM ke bagal mein", "Govt school ke peeche",
+             "Durga mandir gali", "Patanjali store ke upar", None]
 RESTAURANTS = ["Maurya Rasoi", "Ganga Tat Dhaba", "Bhojpuri Zaika", "Litti Junction", "Pataliputra Thali House",
                "Sonpur Sweets & Snacks", "Gandhi Maidan Cafe", "Rajgir Rasoi", "Mithila Bhojanalaya",
                "Golghar Paneer Corner", "Champaran Kitchen", "Kosi Family Restaurant", "Nalanda Veg Point",
@@ -106,9 +110,15 @@ def seed(conn: psycopg.Connection, start: date, today: date, rng_seed: int = 42)
                 return ph
 
     def add_customer(name: str, segment: str, reliability: float) -> None:
+        loc = rng.choice(LOCALITIES)
+        if segment != "restaurant":   # homes and event families
+            addr = f"{rng.randint(1, 240)}, {rng.choice(LANES)}, {loc}"
+        else:
+            addr = f"{name}, {rng.choice(['Main Road', 'Chowk', 'Market'])}, {loc}"
         cid = cur.execute(
-            "insert into customers (name, phone, segment, locality, language) values (%s,%s,%s,%s,%s) returning id",
-            (name, phone(), segment, rng.choice(LOCALITIES), rng.choice(["hi", "hi", "hinglish", "en"])),
+            "insert into customers (name, phone, segment, locality, address, landmark, language) "
+            "values (%s,%s,%s,%s,%s,%s,%s) returning id",
+            (name, phone(), segment, loc, addr, rng.choice(LANDMARKS), rng.choice(["hi", "hi", "hinglish", "en"])),
         ).fetchone()[0]
         custs.append(Cust(cid, segment, reliability))
 

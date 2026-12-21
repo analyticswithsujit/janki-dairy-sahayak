@@ -1,12 +1,14 @@
 """The assistant's turn handler: utterance -> intent -> fixed tool -> grounded reply (ADR-0002)."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import date
 
 import psycopg
 
 from app.db import get_pool
+from app.domain import onboarding
 from app.domain import orders as order_tools
 from app.domain.catalog import load_products
 from app.domain.nlu import Parsed, llm_parse, rule_parse
@@ -15,6 +17,8 @@ from app.llm import text_to_sql
 from app.llm.client import LLM
 from app.llm.writer import Reply, phrase
 from app.security.auth import Principal, Role
+
+CHANGE_ADDRESS = re.compile(r"(pata|address|addres)\s*(badl|change|update)|naya\s+pata|पता\s*बदल", re.I)
 
 
 @dataclass
@@ -43,6 +47,21 @@ def handle_turn(conn: psycopg.Connection, llm: LLM, p: Principal, text: str, tod
                 language: str = "hinglish", nl2sql_conn: psycopg.Connection | None = None,
                 channel: str = "voice") -> TurnResult:
     today = today or date.today()
+    if p.role is Role.CUSTOMER:
+        if CHANGE_ADDRESS.search(text):
+            conn.execute("update customers set onboarding = 'address', profile_done_at = null where id = %s",
+                         (p.customer_id,))
+            return TurnResult("onboarding", onboarding.Q_ADDRESS, "template", True)
+        if onboarding.needs_details(conn, p.customer_id):
+            st = onboarding.step(conn, p.customer_id, text)
+            if not (st.done and st.pending_text):
+                return TurnResult("onboarding", st.reply, "template", True, {"done": st.done})
+            # Details are in: now handle the order they sent first, so they never repeat it.
+            r = handle_turn(conn, llm, p, st.pending_text, today, language, nl2sql_conn, channel)
+            if r.intent == "unknown" or r.intent == "smalltalk":
+                r.reply = "Ab boliye ji, kya chahiye? Jaise 'kal ke liye 2 kilo ghee ghar bhej dena'."
+            r.reply = f"{st.reply}\n\n{r.reply}"
+            return r
     products = load_products(conn)
     parsed: Parsed = llm_parse(llm, text, products, today) or rule_parse(text, products, today)
     intent = parsed.intent

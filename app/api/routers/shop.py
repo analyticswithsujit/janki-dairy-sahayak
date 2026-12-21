@@ -20,7 +20,8 @@ from app.whatsapp.inbound import get_wa_deps, iter_messages, process_message
 router = APIRouter(tags=["shop"])
 shop_only = require_roles(Role.SHOPKEEPER)
 EDITABLE = {"no_advance_max_kg", "advance_pct", "advance_round_to_rupees", "trust_min_no_advance",
-            "trust_waive_advance", "trust_waive_min_orders", "safety_stock_z"}
+            "trust_waive_advance", "trust_waive_min_orders", "safety_stock_z", "delivery_radius_km",
+            "regular_min_orders", "regular_min_trust"}
 
 
 @router.get("/catalog")
@@ -42,6 +43,18 @@ def resolve_alert(alert_id: int, p: Principal = Depends(shop_only), conn: psycop
     if not row:
         raise HTTPException(404)
     return {"resolved": alert_id}
+
+
+@router.get("/shop/customers")
+def customers(p: Principal = Depends(shop_only), conn: psycopg.Connection = Depends(db)) -> dict:
+    """Customer counts by tier, and the newest customers with their address and delivery reach."""
+    tiers = conn.execute("select case when profile_done_at is null then 'jaankari_baaki' else tier end as tier, "
+                         "count(*) as n from customer_profile group by 1 order by 1").fetchall()
+    newest = conn.execute(
+        "select id, name, phone, segment, locality, address, landmark, distance_km, delivers_here, tier, "
+        "profile_done_at is not null as details_done, created_at from customer_profile "
+        "order by created_at desc, id desc limit 10").fetchall()
+    return {"tiers": {r["tier"]: r["n"] for r in tiers}, "newest": newest}
 
 
 @router.get("/shop/settings")

@@ -44,7 +44,8 @@ CANCEL_WORDS = ("cancel", "radd", "रद्द", "कैंसिल")
 QUESTION_WORDS = ("kitna", "kitne", "kitni", "how many", "how much", "total", "kaun", "kaunse", "list", "which",
                   "sabse", "top", "pending", "कितना", "कितने", "कौन", "show", "dikhao", "batao", "बताओ")
 GREETINGS = ("namaste", "namaskar", "hello", "hi", "pranam", "नमस्ते", "प्रणाम")
-DELIVERY_WORDS = ("delivery", "ghar", "bhej", "bhejna", "bhijwa", "home", "घर", "भेज")
+DELIVERY_WORDS = ("delivery", "deliver", "ghar", "bhej", "bhejna", "bhijwa", "home", "pahuncha", "my place",
+                  "mere yahan", "mere pate", "घर", "भेज", "पहुंचा", "पहुँचा")
 CONFIRM, DENY = {fold(w) for w in CONFIRM}, {fold(w) for w in DENY}
 STATUS_WORDS, CANCEL_WORDS, QUESTION_WORDS, GREETINGS, DELIVERY_WORDS = (
     tuple(fold(w) for w in ws) for ws in (STATUS_WORDS, CANCEL_WORDS, QUESTION_WORDS, GREETINGS, DELIVERY_WORDS))
