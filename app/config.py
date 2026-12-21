@@ -37,7 +37,7 @@ class Settings(BaseSettings):
     notifier: str = "console"  # console | whatsapp_cloud
     whatsapp_token: str = ""
     whatsapp_phone_number_id: str = ""
-    whatsapp_api_version: str = "v21.0"
+    whatsapp_api_version: str = "v26.0"
     whatsapp_verify_token: str = ""
     whatsapp_app_secret: str = ""
 
@@ -48,6 +48,7 @@ class Settings(BaseSettings):
 
     whisper_model: str = "small"
     whisper_compute_type: str = "int8"
+    preload_stt: bool = False   # load Whisper at startup (deployments), not on the first voice note
     tts_voice: str = "hi-IN-SwaraNeural"
 
     nl2sql_max_rows: int = 200

@@ -17,7 +17,7 @@ from app.notify.base import Message, SendResult
 class WhatsAppCloudNotifier:
     token: str
     phone_number_id: str
-    api_version: str = "v21.0"
+    api_version: str = "v26.0"
     use_templates: bool = True
     timeout_s: float = 10.0
     name: str = "whatsapp_cloud"

@@ -182,6 +182,15 @@ back before it is written. Next steps, in order of expected gain: a larger model
 and fine-tuning on real recordings. Synthetic speech is optimistic, so real recordings go under
 `evals/stt/audio/real/`.
 
+## Live demo
+
+**https://suzi24-janki-dairy-sahayak.hf.space** (Hugging Face Spaces, free CPU tier). Log in as
+`customer1` / `customer@demo`, `shopkeeper` / `janki@demo` or `delivery1` / `delivery@demo`; the
+WhatsApp simulator is at `/whatsapp-demo`. The demo runs app and Postgres in one container
+(`deploy/hf-space/`), so data resets to fresh synthetic data on every restart, and a free Space sleeps
+after a long idle period (the first visit then takes about a minute). Every change merged to `main`
+that passes CI is deployed automatically (`deploy` job in `.github/workflows/ci.yml`).
+
 ## Quick start
 
 ```bash

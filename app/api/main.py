@@ -20,6 +20,11 @@ WEB = Path(__file__).resolve().parents[2] / "web"
 async def lifespan(_: FastAPI):
     s = get_settings()
     configure_logging(s.log_format, s.log_level)
+    if s.preload_stt:
+        import threading
+
+        from app.voice.stt import get_stt
+        threading.Thread(target=get_stt, name="preload-stt", daemon=True).start()
     if s.app_env == "production" and (s.jwt_secret.startswith("dev-only") or len(s.jwt_secret) < 32):
         raise RuntimeError("Set a random JWT_SECRET of 32+ characters in production")
     yield
