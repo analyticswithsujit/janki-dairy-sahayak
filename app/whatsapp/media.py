@@ -19,7 +19,7 @@ class MediaSource(Protocol):
 class CloudMedia:
     """WhatsApp Cloud API: GET /{media-id} gives a short-lived URL, which needs the same bearer token."""
     token: str
-    api_version: str = "v21.0"
+    api_version: str = "v26.0"
     timeout_s: float = 20.0
 
     def fetch(self, media_id: str) -> bytes:
