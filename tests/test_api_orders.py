@@ -1,10 +1,12 @@
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
 
+from app.timeutil import shop_today
+
 pytestmark = pytest.mark.db
-TOMORROW = (date.today() + timedelta(days=1)).isoformat()
-NEXT_WEEK = (date.today() + timedelta(days=7)).isoformat()
+TOMORROW = (shop_today() + timedelta(days=1)).isoformat()
+NEXT_WEEK = (shop_today() + timedelta(days=7)).isoformat()
 
 
 def test_login_rejects_bad_password(client):
@@ -105,3 +107,64 @@ def test_validation_errors(client, customer_h):
 def test_public_catalog(client):
     cat = client.get("/catalog").json()
     assert {p["item"] for p in cat} == {"ghee", "makhan", "butter", "paneer", "bread"}
+
+
+# ---- stock goes back when a same-day order will not go out (review finding 2) ----
+def _stock(conn, sku):
+    return conn.execute("select stock_qty from products where sku = %s", (sku,)).fetchone()["stock_qty"]
+
+
+@pytest.mark.parametrize("how", ["customer_cancel", "no_show", "released", "whatsapp_nahi"])
+def test_same_day_stock_is_returned(app_conn, how):
+    from decimal import Decimal
+
+    from app.domain.noshow import customer_reply
+    from app.domain.orders import RequestedLine, advance_status, cancel_order, confirm_order, quote_order
+    from app.security.auth import Principal, Role
+    cid = app_conn.execute("insert into customers (name, phone, segment, locality) values "
+                           "('Stock Test', '+919812377701', 'event', 'Kurji') returning id").fetchone()["id"]
+    cust = Principal(0, "c", Role.CUSTOMER, customer_id=cid)
+    shop = Principal(0, "shop", Role.SHOPKEEPER)
+    sku = app_conn.execute("select sku from products where item = 'ghee' order by id limit 1").fetchone()["sku"]
+    app_conn.execute("update products set stock_qty = 50 where sku = %s", (sku,))
+    q = quote_order(app_conn, cust, [RequestedLine(sku, Decimal(3))], shop_today())
+    o = confirm_order(app_conn, cust, q["quote_id"])
+    assert _stock(app_conn, sku) == 47
+    if how == "customer_cancel":
+        cancel_order(app_conn, cust, o["id"])
+    elif how == "whatsapp_nahi":
+        assert customer_reply(app_conn, "+919812377701", "nahi")[0] == "cancelled"
+    else:
+        advance_status(app_conn, shop, o["id"], how)
+    assert _stock(app_conn, sku) == 50
+    # Changing status again must not return it twice.
+    app_conn.execute("update orders set status = 'cancelled' where id = %s", (o["id"],))
+    assert _stock(app_conn, sku) == 50
+
+
+def test_future_order_never_touches_stock(app_conn):
+    from datetime import timedelta
+    from decimal import Decimal
+
+    from app.domain.orders import RequestedLine, cancel_order, confirm_order, quote_order
+    from app.security.auth import Principal, Role
+    cust = Principal(0, "c", Role.CUSTOMER, customer_id=3)
+    sku = app_conn.execute("select sku from products where item = 'paneer' order by id limit 1").fetchone()["sku"]
+    before = _stock(app_conn, sku)
+    o = confirm_order(app_conn, cust, quote_order(app_conn, cust, [RequestedLine(sku, Decimal(2))],
+                                                    shop_today() + timedelta(days=1))["quote_id"])
+    cancel_order(app_conn, cust, o["id"])
+    assert _stock(app_conn, sku) == before
+
+
+def test_shop_today_uses_shop_time_not_server_utc(monkeypatch):
+    from datetime import UTC, datetime
+
+    from app import timeutil
+
+    class Fixed(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 20, 20, 0, tzinfo=UTC).astimezone(tz)   # 20:00 UTC = 01:30 IST next day
+    monkeypatch.setattr(timeutil, "datetime", Fixed)
+    assert timeutil.shop_today().isoformat() == "2026-12-21"

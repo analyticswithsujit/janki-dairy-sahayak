@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends
 from app.api.deps import db
 from app.forecast.prep import prep_plan
 from app.security.auth import Principal, Role, require_roles
+from app.timeutil import shop_today
 
 router = APIRouter(prefix="/forecast", tags=["forecast"])
 
@@ -19,7 +20,7 @@ TTL_S = 600
 def prep(p: Principal = Depends(require_roles(Role.SHOPKEEPER)), conn: psycopg.Connection = Depends(db)) -> dict:
     """Next 14 days: forecast + booked + safety stock per item, with the festival driving it.
     The model refit is cached for 10 minutes; booked orders in the plan can be up to that stale."""
-    today = date.today()
+    today = shop_today()
     hit = _CACHE.get(today)
     if hit and time.monotonic() - hit[0] < TTL_S:
         plan = hit[1]

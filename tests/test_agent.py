@@ -1,10 +1,10 @@
-from datetime import date
 
 import pytest
 
 from app.domain.agent import handle_turn
 from app.llm.client import RulesLLM
 from app.security.auth import Principal, Role
+from app.timeutil import shop_today
 
 pytestmark = pytest.mark.db
 CUST = Principal(100, "customer2", Role.CUSTOMER, customer_id=2)
@@ -24,7 +24,7 @@ class EvilSQL:
 
 
 def test_voice_order_with_readback_then_haan(app_conn):
-    r = handle_turn(app_conn, RulesLLM(), CUST, "kal ke liye do kilo paneer aur 500 gram makhan", today=date.today())
+    r = handle_turn(app_conn, RulesLLM(), CUST, "kal ke liye do kilo paneer aur 500 gram makhan", today=shop_today())
     assert r.intent == "quote_readback" and r.grounded
     assert "2 kg Fresh paneer" in r.reply and "0.5 kg White makhan" in r.reply and "pakka karein" in r.reply
     assert not app_conn.execute("select 1 from orders where customer_id=2 and created_at > now() - interval '1 min'"

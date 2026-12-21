@@ -117,6 +117,7 @@ function openSocket() {
       if (ev.type === "partial") $("#partial").textContent = ev.text;
       if (ev.type === "final") { $("#partial").textContent = ""; if (ev.text) say("me", ev.text); }
       if (ev.type === "reply") { say("bot", ev.text); ttsChunks = []; if (ev.intent === "order_confirmed") loadCustomer(); }
+      if (ev.type === "tts_interrupt") { ttsChunks = []; if (player) player.pause(); }   // customer barged in
       if (ev.type === "tts_end" && ttsChunks.length) {
         player = new Audio(URL.createObjectURL(new Blob(ttsChunks, { type: "audio/mpeg" })));
         player.play().catch(() => {});

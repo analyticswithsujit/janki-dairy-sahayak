@@ -5,7 +5,6 @@
   python -m app.jobs sheet     rebuild the shopkeeper's Excel / Google Sheet now
 """
 import sys
-from datetime import date
 
 from app.db import close_pool, transaction
 from app.domain.noshow import run_due
@@ -13,6 +12,7 @@ from app.forecast.prep import learn_lifts
 from app.llm.client import get_llm
 from app.notify import get_notifier
 from app.sheets.export import sync_now
+from app.timeutil import shop_today
 
 
 def main() -> None:
@@ -25,7 +25,7 @@ def main() -> None:
                 if cmd == "tick":
                     print("tick:", run_due(conn, get_notifier(), get_llm()))
                 else:
-                    print("learned lifts:", learn_lifts(conn, date.today()))
+                    print("learned lifts:", learn_lifts(conn, shop_today()))
         if cmd in ("tick", "sheet"):
             sync_now()
             print("sheet: exported")

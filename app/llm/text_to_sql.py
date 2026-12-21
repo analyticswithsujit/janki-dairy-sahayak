@@ -90,8 +90,23 @@ def schema_for(role: Role) -> str:
     return "\n".join(VIEW_DOCS[v] for v in sorted(sql_firewall.ROLE_VIEWS[role]))
 
 
-def generate_sql(llm: LLM, question: str, role: Role) -> tuple[str | None, str]:
-    out = llm.chat(PROMPT.format(schema=schema_for(role)), question, temperature=0.0)
+FIX_PROMPT = """{prompt}
+Your previous SQL failed in PostgreSQL.
+SQL: {sql}
+Error: {error}
+Return a corrected single SELECT. Only SQL."""
+
+
+def generate_sql(llm: LLM, question: str, role: Role, failed: tuple[str, str] | None = None) -> tuple[str | None, str]:
+    prompt = PROMPT.format(schema=schema_for(role))
+    if failed is not None:
+        prompt = FIX_PROMPT.format(prompt=prompt, sql=failed[0], error=failed[1])
+    out = llm.chat(prompt, question, temperature=0.0)
+    if failed is not None:   # a correction comes only from the LLM, never from the rules fallback
+        if not out:
+            return None, "llm"
+        m = re.search(r"```(?:sql)?\s*(.*?)```", out, flags=re.S)
+        return (m.group(1) if m else out).strip().rstrip(";"), "llm"
     if out:
         m = re.search(r"```(?:sql)?\s*(.*?)```", out, flags=re.S)
         return (m.group(1) if m else out).strip().rstrip(";"), "llm"
@@ -118,25 +133,41 @@ def execute_readonly(conn: psycopg.Connection, p: Principal, sql: str) -> list[d
                      "values (txid_current(), %s, %s, %s)", (p.role.value, p.customer_id, p.staff_id))
         conn.execute("set transaction_read_only = on")
         conn.execute(f"set local statement_timeout = {int(s.nl2sql_timeout_ms)}")
+        conn.execute("select set_config('timezone', %s, true)", (s.shop_timezone,))   # current_date = shop's date
         conn.execute("set local role nl2sql_reader")
         rows = conn.execute(sql).fetchall()
     return [{k: _jsonable(v) for k, v in r.items()} for r in rows]
 
 
+def correctable(e: psycopg.Error) -> bool:
+    """Mistakes the model can fix: syntax, unknown column, bad grouping, type errors (SQLSTATE 42xxx, 22xxx).
+    Never a permission error (42501: that is a security boundary, not a typo) and never a timeout."""
+    code = e.sqlstate or ""
+    return (code.startswith("42") and code != "42501") or code.startswith("22")
+
+
 def answer(conn: psycopg.Connection, audit_conn: psycopg.Connection, llm: LLM, p: Principal,
-           question: str) -> NLResult:
+           question: str, max_fixes: int = 1) -> NLResult:
     sql, source = generate_sql(llm, question, p.role)
-    if sql is None:
-        return NLResult(False, None, reason="no_sql", source=source)
-    v = sql_firewall.check(sql, p.role, get_settings().nl2sql_max_rows)
-    if not v.allowed:
-        audit(audit_conn, p.username, p.role, "nl2sql", {"q": question, "sql": sql, "reason": v.reason}, "blocked")
-        return NLResult(False, sql, reason=v.reason, source=source)
-    try:
-        rows = execute_readonly(conn, p, v.sql)
-    except psycopg.Error as e:
-        audit(audit_conn, p.username, p.role, "nl2sql", {"q": question, "sql": v.sql, "error": str(e)[:200]},
-              "error")
-        return NLResult(False, v.sql, reason="db_error", source=source)
-    audit(audit_conn, p.username, p.role, "nl2sql", {"q": question, "sql": v.sql, "rows": len(rows)})
-    return NLResult(True, v.sql, rows, source=source)
+    fixes = 0
+    while True:
+        if sql is None:
+            return NLResult(False, None, reason="no_sql", source=source)
+        # Every attempt, the first and any correction, goes through the firewall. A block is final.
+        v = sql_firewall.check(sql, p.role, get_settings().nl2sql_max_rows)
+        if not v.allowed:
+            audit(audit_conn, p.username, p.role, "nl2sql", {"q": question, "sql": sql, "reason": v.reason}, "blocked")
+            return NLResult(False, sql, reason=v.reason, source=source)
+        try:
+            rows = execute_readonly(conn, p, v.sql)
+        except psycopg.Error as e:
+            msg = (e.diag.message_primary or str(e))[:200]
+            audit(audit_conn, p.username, p.role, "nl2sql",
+                  {"q": question, "sql": v.sql, "error": msg, "sqlstate": e.sqlstate, "fix": fixes}, "error")
+            if source != "llm" or fixes >= max_fixes or not correctable(e):
+                return NLResult(False, v.sql, reason="db_error", source=source)
+            fixes += 1
+            sql, source = generate_sql(llm, question, p.role, failed=(v.sql, msg))
+            continue
+        audit(audit_conn, p.username, p.role, "nl2sql", {"q": question, "sql": v.sql, "rows": len(rows), "fix": fixes})
+        return NLResult(True, v.sql, rows, source=source)

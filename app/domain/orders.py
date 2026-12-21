@@ -18,6 +18,7 @@ from app.domain import noshow
 from app.domain.catalog import load_products, resolve
 from app.domain.policy import Line, PolicySettings, decide_advance, trust_score
 from app.security.auth import Principal, Role
+from app.timeutil import shop_today
 
 MAX_QTY_PER_LINE = Decimal("200")
 OPEN_STATUSES = ("placed", "confirmed")
@@ -62,7 +63,7 @@ def _customer_for(conn: psycopg.Connection, p: Principal, customer_id: int | Non
 def quote_order(conn: psycopg.Connection, p: Principal, lines: list[RequestedLine], due_date: date,
                 fulfilment: str = "pickup", is_event: bool | None = None,
                 customer_id: int | None = None, today: date | None = None) -> dict:
-    today = today or date.today()
+    today = today or shop_today()
     if not lines:
         raise OrderError("empty_order")
     if due_date < today:
@@ -143,7 +144,8 @@ def confirm_order(conn: psycopg.Connection, p: Principal, quote_id: str, channel
     pl = q["payload"]
     due = date.fromisoformat(pl["due_date"])
     # Re-check stock atomically for same-day orders.
-    if due == date.today():
+    reserved = due == shop_today()
+    if reserved:
         for ln in pl["lines"]:
             ok = conn.execute("update products set stock_qty = stock_qty - %s where id = %s and stock_qty >= %s "
                               "returning id", (ln["qty"], ln["product_id"], ln["qty"])).fetchone()
@@ -151,9 +153,10 @@ def confirm_order(conn: psycopg.Connection, p: Principal, quote_id: str, channel
                 raise OrderError("out_of_stock", ln["sku"])
     oid = conn.execute(
         """insert into orders (customer_id, status, channel, fulfilment, delivery_address, due_date, is_bulk, is_event,
-             total_paise, advance_required_paise) values (%s,'placed',%s,%s,%s,%s,%s,%s,%s,%s) returning id""",
+             total_paise, advance_required_paise, stock_reserved) values (%s,'placed',%s,%s,%s,%s,%s,%s,%s,%s,%s)
+           returning id""",
         (pl["customer_id"], channel, pl["fulfilment"], pl.get("delivery_address"), due, pl["is_bulk"], pl["is_event"],
-         pl["total_paise"], pl["advance_required_paise"])).fetchone()["id"]
+         pl["total_paise"], pl["advance_required_paise"], reserved)).fetchone()["id"]
     with conn.cursor() as cur:
         cur.executemany("insert into order_items (order_id, product_id, qty, unit_price_paise, line_total_paise) "
                         "values (%s,%s,%s,%s,%s)",

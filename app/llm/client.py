@@ -6,14 +6,21 @@ templates, which is also what the tests use.
 from __future__ import annotations
 
 import json
+import logging
+import random
 import re
-from dataclasses import dataclass
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Protocol
 
 import httpx
 
 from app.config import get_settings
+
+log = logging.getLogger(__name__)
+RETRY_STATUS = {408, 409, 425, 429, 500, 502, 503, 504}
 
 
 class LLM(Protocol):
@@ -32,11 +39,17 @@ class RulesLLM:
 
 @dataclass
 class OpenAICompatLLM:
+    """Retries transient failures (timeouts, connection errors, 429 and 5xx) with jittered backoff, inside one
+    overall time budget, then returns None so the caller falls back to rules/templates. Every failure is
+    logged with its kind, status and attempt, so a silent fall-back to rules shows up in the logs."""
     base_url: str
     model: str
     api_key: str = "none"
     timeout_s: float = 20.0
+    max_retries: int = 2
     name: str = "openai_compat"
+    sleep: Callable[[float], None] = field(default=time.sleep, repr=False)
+    stats: dict = field(default_factory=lambda: {"calls": 0, "failures": 0, "retries": 0}, repr=False)
 
     def chat(self, system: str, user: str, json_mode: bool = False, temperature: float = 0.2) -> str | None:
         if "qwen3" in self.model.lower():
@@ -45,14 +58,43 @@ class OpenAICompatLLM:
                 "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
         if json_mode:
             body["response_format"] = {"type": "json_object"}
-        try:
-            r = httpx.post(f"{self.base_url.rstrip('/')}/chat/completions", json=body, timeout=self.timeout_s,
-                           headers={"Authorization": f"Bearer {self.api_key}"})
-            r.raise_for_status()
-            text = r.json()["choices"][0]["message"]["content"] or ""
-        except (httpx.HTTPError, KeyError, ValueError):
-            return None
-        return re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
+        self.stats["calls"] += 1
+        deadline = time.monotonic() + self.timeout_s
+        for attempt in range(self.max_retries + 1):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0.5:
+                break
+            kind, status, retry_after = None, None, None
+            try:
+                r = httpx.post(f"{self.base_url.rstrip('/')}/chat/completions", json=body, timeout=remaining,
+                               headers={"Authorization": f"Bearer {self.api_key}"})
+                status = r.status_code
+                if status in RETRY_STATUS:
+                    kind = "http_retryable"
+                    retry_after = r.headers.get("retry-after")
+                else:
+                    r.raise_for_status()
+                    text = r.json()["choices"][0]["message"]["content"] or ""
+                    return re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
+            except (httpx.TimeoutException, httpx.TransportError) as e:
+                kind = type(e).__name__
+            except httpx.HTTPStatusError:
+                kind = "http_error"           # 400/401/404...: retrying will not help
+            except (KeyError, IndexError, ValueError):
+                kind = "bad_response"         # not an OpenAI-shaped reply
+            log.warning("llm call failed", extra={"llm_model": self.model, "kind": kind, "status": status,
+                                                  "attempt": attempt + 1})
+            if kind in ("http_error", "bad_response") or attempt == self.max_retries:
+                break
+            backoff = min(float(retry_after) if retry_after and retry_after.isdigit() else 0.5 * 2 ** attempt, 4.0)
+            backoff *= random.uniform(0.8, 1.2)  # noqa: S311 - jitter, not security
+            if time.monotonic() + backoff >= deadline:
+                break
+            self.stats["retries"] += 1
+            self.sleep(backoff)
+        self.stats["failures"] += 1
+        log.error("llm unavailable, falling back to rules/templates", extra={"llm_model": self.model})
+        return None
 
 
 def parse_json(text: str | None) -> dict | None:
@@ -71,5 +113,5 @@ def parse_json(text: str | None) -> dict | None:
 def get_llm() -> LLM:
     s = get_settings()
     if s.llm_provider == "openai_compat":
-        return OpenAICompatLLM(s.llm_base_url, s.llm_model, s.llm_api_key, s.llm_timeout_s)
+        return OpenAICompatLLM(s.llm_base_url, s.llm_model, s.llm_api_key, s.llm_timeout_s, s.llm_max_retries)
     return RulesLLM()

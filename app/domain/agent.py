@@ -17,6 +17,7 @@ from app.llm import text_to_sql
 from app.llm.client import LLM
 from app.llm.writer import Reply, phrase
 from app.security.auth import Principal, Role
+from app.timeutil import shop_today
 
 CHANGE_ADDRESS = re.compile(r"(pata|address|addres)\s*(badl|change|update)|naya\s+pata|पता\s*बदल", re.I)
 
@@ -46,7 +47,7 @@ def _error(llm: LLM, code: str, intent: str) -> TurnResult:
 def handle_turn(conn: psycopg.Connection, llm: LLM, p: Principal, text: str, today: date | None = None,
                 language: str = "hinglish", nl2sql_conn: psycopg.Connection | None = None,
                 channel: str = "voice") -> TurnResult:
-    today = today or date.today()
+    today = today or shop_today()
     if p.role is Role.CUSTOMER:
         if CHANGE_ADDRESS.search(text):
             conn.execute("update customers set onboarding = 'address', profile_done_at = null where id = %s",

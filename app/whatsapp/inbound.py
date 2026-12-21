@@ -7,6 +7,7 @@ misheard quantity is caught before the customer says "haan".
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache
@@ -73,7 +74,7 @@ def process_message(conn: psycopg.Connection, deps: WaDeps, m: dict, profile_nam
     if not fresh:
         return None   # Meta retries webhooks; never process (or order) twice
 
-    heard_ms = None
+    heard_ms, t0 = None, time.perf_counter()
     if kind == "text":
         body = m["text"]["body"][:500]
     elif kind == "audio":
@@ -105,7 +106,12 @@ def process_message(conn: psycopg.Connection, deps: WaDeps, m: dict, profile_nam
                 if outcome in REMINDER_REPLIES:
                     reply = REMINDER_REPLIES[outcome].format(id=oid)
             if reply is None:
-                reply = handle_turn(conn, deps.llm, p, body, language=cust["language"], channel="whatsapp").reply
+                t_agent = time.perf_counter()
+                r = handle_turn(conn, deps.llm, p, body, language=cust["language"], channel="whatsapp")
+                reply, intent = r.reply, r.intent
+                log.info("wa_turn", extra={"wa_kind": kind, "intent": intent, "stt_ms": heard_ms,
+                                           "agent_ms": round((time.perf_counter() - t_agent) * 1000),
+                                           "total_ms": round((time.perf_counter() - t0) * 1000)})
         if kind == "audio":
             reply = f'🎙️ Suna: "{body}"\n\n{reply}'
 

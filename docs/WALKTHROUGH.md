@@ -237,10 +237,12 @@ honestly, and the README says so.
 * **Backtest:** pretend it is 12 different past dates, train only on data before each, forecast
   the next 14 days, compare with what really happened. Metric **WAPE** = total absolute error ÷ total
   sales (stable even on low-sales days; MAPE explodes when sales are near zero).
-* **Result:** WAPE 20.7% vs 29.9% for the baseline; on festival and wedding days 22.2% vs 30.5%.
+* **Result:** WAPE 20.9% vs 30.8% for the baseline; on festival and wedding days 21.5% vs 34.0%.
 * **Learning festival lifts:** each night, for past festivals, actual sales ÷ normal sales on the same
-  weekday → `learned_lift`, which overrides the guessed prior. It learned Chhath Kharna ghee = 3.48×
-  against a prior of 3.5×.
+  weekday → `learned_lift`, which overrides the guessed prior. It learned Chhath Kharna ghee = 3.30×
+  against a prior of 3.5×. The backtest must **not** use these learned lifts: they were learned from
+  festivals after the backtest's start date, so the past would see the future. Backtests read the
+  `prior_lift` view; with the learned lifts the scores look about 0.5 to 1 point better than they are.
 * **Safety stock:** z × (typical forecast error). z = 1.28 means enough stock about 90% of days.
 
 ### 2.11 Frontend (PWA)

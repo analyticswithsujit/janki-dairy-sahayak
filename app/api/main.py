@@ -3,12 +3,15 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api.routers import assistant, auth, forecast, orders, shop, voice, wa_sim
 from app.config import get_settings
-from app.db import close_pool
+from app.db import close_pool, get_pool
+from app.obs import RequestIdMiddleware, configure_logging
+
+MIGRATIONS = Path(__file__).resolve().parents[2] / "db" / "migrations"
 
 WEB = Path(__file__).resolve().parents[2] / "web"
 
@@ -16,6 +19,7 @@ WEB = Path(__file__).resolve().parents[2] / "web"
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     s = get_settings()
+    configure_logging(s.log_format, s.log_level)
     if s.app_env == "production" and (s.jwt_secret.startswith("dev-only") or len(s.jwt_secret) < 32):
         raise RuntimeError("Set a random JWT_SECRET of 32+ characters in production")
     yield
@@ -27,11 +31,37 @@ app = FastAPI(title="Janki Dairy Sahayak", version="0.1.0", lifespan=lifespan,
                           "Voice ordering for Janki Ghee Bhandar, Patna.")
 for r in (auth.router, orders.router, assistant.router, shop.router, forecast.router, voice.router, wa_sim.router):
     app.include_router(r)
+app.add_middleware(RequestIdMiddleware)
 
 
 @app.get("/healthz", tags=["ops"])
+@app.get("/health/live", tags=["ops"])
 def healthz() -> dict:
+    """Liveness: the process is up. Never touches the database, so a DB outage does not restart pods."""
     return {"ok": True}
+
+
+@app.get("/health/ready", tags=["ops"])
+def ready() -> JSONResponse:
+    """Readiness: send traffic here only if the database answers, the text-to-SQL role exists, and every
+    migration in the image has been applied."""
+    checks: dict[str, object] = {}
+    try:
+        with get_pool().connection(timeout=2) as conn:
+            conn.execute("select 1")
+            checks["database"] = True
+            checks["nl2sql_reader_role"] = conn.execute(
+                "select exists (select 1 from pg_roles where rolname = 'nl2sql_reader') as ok").fetchone()["ok"]
+            applied = {r["version"] for r in conn.execute("select version from schema_migrations")}
+            missing = sorted(p.stem for p in MIGRATIONS.glob("*.sql") if p.stem not in applied)
+            checks["migrations_pending"] = missing
+            conn.rollback()
+    except Exception as e:  # any failure means "not ready"
+        checks["database"] = False
+        checks["error"] = type(e).__name__
+    ok = checks.get("database") is True and checks.get("nl2sql_reader_role") is True \
+        and not checks.get("migrations_pending")
+    return JSONResponse({"ready": ok, "checks": checks}, status_code=200 if ok else 503)
 
 
 if WEB.exists():

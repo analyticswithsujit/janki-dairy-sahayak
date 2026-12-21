@@ -1,5 +1,4 @@
 """A new customer gives name, type and full address before the first order; delivery follows the address."""
-from datetime import date
 
 import pytest
 
@@ -7,6 +6,7 @@ from app.domain.agent import handle_turn
 from app.llm.client import RulesLLM
 from app.notify.base import ConsoleNotifier
 from app.security.auth import Principal, Role
+from app.timeutil import shop_today
 from app.whatsapp.inbound import WaDeps, process_message
 from app.whatsapp.media import SimMedia
 
@@ -107,7 +107,7 @@ def test_app_and_voice_use_the_same_onboarding(app_conn):
     cid = app_conn.execute("insert into customers (name, phone, segment, locality, profile_done_at) "
                            "values ('App User', '+919812355599', 'home', 'WhatsApp', null) returning id").fetchone()["id"]
     p = Principal(0, "app", Role.CUSTOMER, customer_id=cid)
-    r = handle_turn(app_conn, RulesLLM(), p, "2 kilo ghee", date.today())
+    r = handle_turn(app_conn, RulesLLM(), p, "2 kilo ghee", shop_today())
     assert r.intent == "onboarding" and "swagat" in r.reply
 
 

@@ -110,3 +110,71 @@ def test_websocket_rejects_missing_token(client):
     with pytest.raises(WebSocketDisconnect):
         with client.websocket_connect("/ws/voice") as ws:
             ws.receive_json()
+
+
+class SlowTTS:
+    """Speaks for ~4 s in 40 chunks, so there is time to barge in."""
+    async def stream(self, text, language="hinglish"):
+        import asyncio
+        for _ in range(40):
+            await asyncio.sleep(0.1)
+            yield b"\xff\xf3" + b"\x00" * 100
+
+
+def _with_deps(app, voice, tts, stt_text="kal ke liye 2 kilo paneer"):
+    from app.llm.client import RulesLLM
+    app.state.voice_deps = lambda: voice.VoiceDeps(ScriptedSTT(stt_text), lambda: Segmenter(EnergyVAD()), tts, RulesLLM())
+
+
+@pytest.mark.db
+def test_barge_in_stops_the_spoken_reply(client, customer_h):
+    from app.api.main import app
+    from app.api.routers import voice
+    _with_deps(app, voice, SlowTTS())
+    token = customer_h["Authorization"].split()[1]
+    try:
+        with client.websocket_connect(f"/ws/voice?token={token}") as ws:
+            ws.send_json({"type": "text", "text": "namaste"})
+            assert ws.receive_json()["type"] == "reply"
+            assert ws.receive_json()["type"] == "tts_start"
+            assert isinstance(ws.receive_bytes(), bytes)            # the reply is being spoken...
+            pcm = float_to_pcm16(np.concatenate([tone(1.0), silence(0.8)]))
+            for i in range(0, len(pcm), 1280):                      # ...and the customer talks over it
+                ws.send_bytes(pcm[i:i + 1280])
+            seen = []
+            while True:
+                m = ws.receive()
+                if m.get("text"):
+                    seen.append(__import__("json").loads(m["text"])["type"])
+                    if seen[-1] == "reply":
+                        break
+            assert "tts_interrupt" in seen and "tts_end" not in seen   # first reply cut short, never finished
+            assert seen.index("tts_interrupt") < seen.index("final")   # stopped as soon as speech started
+    finally:
+        app.state.voice_deps = None
+
+
+@pytest.mark.db
+def test_interrupt_during_agent_step_keeps_the_reply_text_but_skips_audio(client, customer_h, monkeypatch):
+    import time as _t
+
+    from app.api.main import app
+    from app.api.routers import voice
+    from app.voice.tts import SilentTTS
+    real = voice._run_agent
+
+    def slow_agent(*a):
+        _t.sleep(0.5)
+        return real(*a)
+    monkeypatch.setattr(voice, "_run_agent", slow_agent)
+    _with_deps(app, voice, SilentTTS())
+    token = customer_h["Authorization"].split()[1]
+    try:
+        with client.websocket_connect(f"/ws/voice?token={token}") as ws:
+            ws.send_json({"type": "text", "text": "namaste"})
+            ws.send_json({"type": "text", "text": "mera order kahan hai"})     # arrives while the agent works
+            msgs = [ws.receive_json() for _ in range(4)]
+            assert [m["type"] for m in msgs] == ["reply", "tts_interrupt", "reply", "tts_end"]
+            assert msgs[0]["intent"] == "smalltalk" and msgs[2]["intent"] == "order_status"
+    finally:
+        app.state.voice_deps = None

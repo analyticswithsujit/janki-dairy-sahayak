@@ -24,8 +24,9 @@ def mape(y: np.ndarray, yhat: np.ndarray) -> float:
     return float(np.mean(np.abs(y[m] - yhat[m]) / y[m])) if m.any() else float("nan")
 
 
-def load_frame(conn: psycopg.Connection, start: date, end: date) -> pd.DataFrame:
-    return load_target(conn, start, end).merge(load_calendar(conn, start, end), on=["date", "item"], how="left")
+def load_frame(conn: psycopg.Connection, start: date, end: date, use_learned_lift: bool = True) -> pd.DataFrame:
+    cal = load_calendar(conn, start, end, use_learned_lift=use_learned_lift)
+    return load_target(conn, start, end).merge(cal, on=["date", "item"], how="left")
 
 
 def backtest(df: pd.DataFrame, models: list, n_origins: int = 12, step_days: int = 28) -> pd.DataFrame:
@@ -67,7 +68,7 @@ def main() -> None:
     a = p.parse_args()
     with psycopg.connect(get_settings().database_owner_url) as conn:
         end = conn.execute("select max(sale_date) from walk_in_sales").fetchone()[0]
-        df = load_frame(conn, date(2025, 1, 1), end)
+        df = load_frame(conn, date(2025, 1, 1), end, use_learned_lift=False)   # no peeking at learned lifts
     models = [SeasonalNaive(), CalendarNaive(), LightGBMForecaster()] + ([ProphetForecaster()] if a.prophet else [])
     bt = backtest(df, models, a.origins)
     pd.set_option("display.width", 140)

@@ -1,15 +1,15 @@
-from datetime import date
 
 import pytest
 from openpyxl import load_workbook
 
 from app.sheets.export import export_excel
+from app.timeutil import shop_today
 
 pytestmark = pytest.mark.db
 
 
 def test_excel_has_the_shopkeepers_sheets(app_conn, tmp_path):
-    path = export_excel(app_conn, tmp_path / "orders.xlsx", date.today())
+    path = export_excel(app_conn, tmp_path / "orders.xlsx", shop_today())
     wb = load_workbook(path)
     assert wb.sheetnames == ["Aaj aur Kal", "Sabhi Orders", "Customers", "Maal aur Rate", "Delivery area"]
     orders = wb["Sabhi Orders"]
@@ -29,7 +29,7 @@ def test_new_order_appears_after_export(app_conn, tmp_path):
     from app.security.auth import Principal, Role
     p = Principal(0, "c", Role.CUSTOMER, customer_id=3)
     o = confirm_order(app_conn, p, quote_order(app_conn, p, [RequestedLine("ghee", Decimal(1))],
-                                               date.today() + timedelta(days=1))["quote_id"])
+                                               shop_today() + timedelta(days=1))["quote_id"])
     wb = load_workbook(export_excel(app_conn, tmp_path / "o.xlsx"))
     rows = {r[0].value: r[6].value for r in wb["Aaj aur Kal"].iter_rows(min_row=2)}
     assert o["id"] in rows
@@ -44,7 +44,7 @@ def test_half_kilo_is_written_as_half_not_rounded(app_conn, tmp_path):
     from app.security.auth import Principal, Role
     p = Principal(0, "c", Role.CUSTOMER, customer_id=3)
     o = confirm_order(app_conn, p, quote_order(app_conn, p, [RequestedLine("ghee", Decimal("0.5"))],
-                                               date.today() + timedelta(days=1))["quote_id"])
+                                               shop_today() + timedelta(days=1))["quote_id"])
     wb = load_workbook(export_excel(app_conn, tmp_path / "h.xlsx"))
     rows = {r[0].value: r[6].value for r in wb["Aaj aur Kal"].iter_rows(min_row=2)}
     assert rows[o["id"]].startswith("0.5 kg ")

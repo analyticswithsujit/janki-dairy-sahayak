@@ -8,6 +8,9 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     app_env: str = "dev"  # dev | production
+    log_format: str = "json"   # json | text
+    log_level: str = "INFO"
+    shop_timezone: str = "Asia/Kolkata"   # "today" is always the shop's date, whatever the server's clock zone
     database_url: str = "postgresql://janki_app:janki_app_dev@localhost:5432/janki"
     database_owner_url: str = "postgresql://postgres:postgres@localhost:5432/janki"
     janki_app_db_password: str = "janki_app_dev"
@@ -20,7 +23,8 @@ class Settings(BaseSettings):
     llm_base_url: str = "http://localhost:11434/v1"
     llm_model: str = "qwen3:8b"
     llm_api_key: str = "ollama"
-    llm_timeout_s: float = 20.0
+    llm_timeout_s: float = 20.0       # total budget per call, retries included
+    llm_max_retries: int = 2
 
     notifier: str = "console"  # console | whatsapp_cloud
     whatsapp_token: str = ""

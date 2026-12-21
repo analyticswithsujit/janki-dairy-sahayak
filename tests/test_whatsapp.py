@@ -1,7 +1,7 @@
 """WhatsApp ordering through the real webhook code: text, voice note, reminder replies, dedupe."""
 import shutil
 import subprocess
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 
 import numpy as np
@@ -9,6 +9,7 @@ import pytest
 
 from app.llm.client import RulesLLM
 from app.notify.base import ConsoleNotifier
+from app.timeutil import shop_today
 from app.voice.stt import Transcript
 from app.whatsapp.inbound import WaDeps, iter_messages, process_message
 from app.whatsapp.media import SimMedia, decode_to_pcm16k
@@ -106,7 +107,7 @@ def test_haan_to_a_reminder_confirms_that_order(app_conn):
     cid = app_conn.execute("insert into customers (name, phone, segment, locality) values "
                            "('Event Family', %s, 'event', 'Kurji') returning id", ("+" + PHONE,)).fetchone()["id"]
     p = Principal(0, "x", Role.CUSTOMER, customer_id=cid)
-    q = quote_order(app_conn, p, [RequestedLine("paneer", Decimal(20))], date.today() + timedelta(days=2))
+    q = quote_order(app_conn, p, [RequestedLine("paneer", Decimal(20))], shop_today() + timedelta(days=2))
     o = confirm_order(app_conn, p, q["quote_id"])
     d, _ = deps()
     r = process_message(app_conn, d, text_msg("HAAN", "wamid.r1"))

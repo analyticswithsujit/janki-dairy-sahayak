@@ -105,24 +105,33 @@ Decision records: [docs/adr/](docs/adr/).
    directly, which keeps the image small and cold starts fast.
 5. **Entity accuracy over WER.** "do kilo" vs "do kilo ka" is a WER error; "do" vs "dus" is a wrong
    order. The STT eval reports both.
-6. **Direct multi-horizon forecasting.** No lag shorter than the 14-day horizon, with a leakage test.
+6. **Direct multi-horizon forecasting.** No lag shorter than the 14-day horizon, with a leakage test;
+   backtests use prior festival lifts only, never lifts learned from later festivals.
+7. **Safe with many workers.** Order idempotency lives in Postgres (`order_quotes.used_order_id`,
+   `wa_inbound` message ids), not in memory; only a voice socket's audio state is per-connection.
+   See [ARCHITECTURE.md §3.10](docs/ARCHITECTURE.md).
+8. **Barge-in.** The reply is spoken from a background task while the socket keeps listening; when the
+   customer starts talking, the audio stops at once (an order being written is never cut half way).
 
 ## Results
 
 **Demand forecasting** (synthetic data driven by the real Patna calendar; rolling origin,
-12 origins × 14-day horizon, `python -m app.forecast.backtest`):
+12 origins × 14-day horizon, `python -m app.forecast.backtest`, data seeded with `--today 2026-12-21`;
+the backtest reads prior festival lifts only, so it never sees a lift learned from a later festival):
 
 | model | WAPE all days | MAPE all days | bias | WAPE on festival / wedding days |
 |---|---|---|---|---|
-| seasonal naive (baseline) | 29.9% | 36.8% | -1.5% | 30.5% |
-| calendar naive (baseline × festival priors) | 22.8% | 27.9% | +2.6% | 27.2% |
-| **LightGBM (global, calendar features)** | **20.7%** | **26.8%** | **+1.0%** | **22.2%** |
+| seasonal naive (baseline) | 30.8% | 37.1% | +0.2% | 34.0% |
+| calendar naive (baseline × festival priors) | 22.7% | 26.6% | +3.7% | 29.3% |
+| **LightGBM (global, calendar features)** | **20.9%** | **26.1%** | **+2.3%** | **21.5%** |
 
-The nightly job recovers the shop's real festival lift from sales: for Chhath Kharna it learns a ghee
-lift of 3.48 against a prior of 3.5.
+The nightly job learns the shop's real festival lift from sales: for Chhath Kharna it learns a ghee
+lift of 3.30 against a prior of 3.5. Using those learned lifts inside the backtest would leak the
+future: it makes LightGBM look 0.5 points better (20.4%) and calendar naive 1.1 points better, which is
+why backtests read the `prior_lift` view.
 
 **Security red-team:** 33 attack queries × 3 roles, 100% blocked by the firewall; RLS holds with
-the firewall bypassed. **Tests:** 251 passing (unit, Postgres integration, RLS, WebSocket, WhatsApp webhook, onboarding, Excel export).
+the firewall bypassed. **Tests:** 277 passing (unit, Postgres integration, RLS, WebSocket and barge-in, WhatsApp webhook, onboarding, Excel export, LLM retries, readiness).
 
 **Text-to-SQL** ([evals/text2sql](evals/text2sql)): the offline pattern matcher scores 6/15 on
 execution accuracy and is the floor; run `make eval-sql` with `LLM_PROVIDER=openai_compat` and a
@@ -194,7 +203,7 @@ db/seed/calendar/ Patna festival and wedding calendar 2025-2027 (389 dated event
 scripts/          migrate, load calendar, synthetic data, bootstrap
 evals/            STT (WER, entity accuracy, latency) and text-to-SQL (execution accuracy)
 web/              PWA (no build step)
-tests/            unit, Postgres integration, RLS, red-team, WebSocket, WhatsApp, onboarding, Excel (251 cases)
+tests/            unit, Postgres integration, RLS, red-team, WebSocket, WhatsApp, onboarding, Excel, ops (277 cases)
 ```
 
 ## Data

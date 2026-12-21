@@ -10,6 +10,8 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 
+from app.forecast.data import ITEMS
+
 HORIZON = 14
 
 
@@ -49,6 +51,9 @@ class CalendarNaive:
         return (m["clean"].fillna(0) * m["event_lift"] * m["season_lift"]).to_numpy()
 
 
+ITEM_DTYPE = pd.CategoricalDtype(categories=list(ITEMS), ordered=True)
+
+
 def make_features(df: pd.DataFrame) -> pd.DataFrame:
     """df: date, item, y (NaN in the future), event_lift, season_lift. Sorted by item, date."""
     df = df.sort_values(["item", "date"]).copy()
@@ -63,7 +68,11 @@ def make_features(df: pd.DataFrame) -> pd.DataFrame:
     df["doy_sin"], df["doy_cos"] = np.sin(2 * np.pi * doy / 365.25), np.cos(2 * np.pi * doy / 365.25)
     df["t"] = (df["date"] - pd.Timestamp("2025-01-01")).dt.days
     df["lift"] = df["event_lift"] * df["season_lift"]
-    df["item_code"] = df["item"].astype("category").cat.codes
+    # Fixed category list: "paneer" is the same code in fit() and predict(), whatever items a frame holds.
+    unknown = set(df["item"]) - set(ITEMS)
+    if unknown:
+        raise ValueError(f"unknown items: {sorted(unknown)}")
+    df["item_code"] = df["item"].astype(ITEM_DTYPE).cat.codes
     return df
 
 

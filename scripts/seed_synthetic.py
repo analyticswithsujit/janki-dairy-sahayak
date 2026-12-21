@@ -82,6 +82,7 @@ def _rupee_round_up(paise: int, rupees: int) -> int:
 
 def seed(conn: psycopg.Connection, start: date, today: date, rng_seed: int = 42) -> dict[str, int]:
     rng = random.Random(rng_seed)
+    addr_rng = random.Random(rng_seed + 1)
     cur = conn.cursor()
 
     # Products ----------------------------------------------------------------
@@ -110,15 +111,17 @@ def seed(conn: psycopg.Connection, start: date, today: date, rng_seed: int = 42)
                 return ph
 
     def add_customer(name: str, segment: str, reliability: float) -> None:
-        loc = rng.choice(LOCALITIES)
+        ph, loc, lang = phone(), rng.choice(LOCALITIES), rng.choice(["hi", "hi", "hinglish", "en"])
+        # Addresses use their own RNG so the main stream (and so every sales number and backtest result)
+        # is unchanged by adding them.
         if segment != "restaurant":   # homes and event families
-            addr = f"{rng.randint(1, 240)}, {rng.choice(LANES)}, {loc}"
+            addr = f"{addr_rng.randint(1, 240)}, {addr_rng.choice(LANES)}, {loc}"
         else:
-            addr = f"{name}, {rng.choice(['Main Road', 'Chowk', 'Market'])}, {loc}"
+            addr = f"{name}, {addr_rng.choice(['Main Road', 'Chowk', 'Market'])}, {loc}"
         cid = cur.execute(
             "insert into customers (name, phone, segment, locality, address, landmark, language) "
             "values (%s,%s,%s,%s,%s,%s,%s) returning id",
-            (name, phone(), segment, loc, addr, rng.choice(LANDMARKS), rng.choice(["hi", "hi", "hinglish", "en"])),
+            (name, ph, segment, loc, addr, addr_rng.choice(LANDMARKS), lang),
         ).fetchone()[0]
         custs.append(Cust(cid, segment, reliability))
 

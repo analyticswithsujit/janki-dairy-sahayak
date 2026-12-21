@@ -10,10 +10,11 @@ from app.domain.orders import RequestedLine, confirm_order, quote_order
 from app.llm.client import RulesLLM
 from app.notify.base import ConsoleNotifier
 from app.security.auth import Principal, Role
+from app.timeutil import shop_today
 
 pytestmark = pytest.mark.db
 IST = ZoneInfo("Asia/Kolkata")
-DUE = date.today() + timedelta(days=3)
+DUE = shop_today() + timedelta(days=3)
 
 
 def at(d: date, hh: int, mm: int = 5) -> datetime:

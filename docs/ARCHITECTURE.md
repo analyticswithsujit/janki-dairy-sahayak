@@ -209,6 +209,38 @@ A PWA (plain HTML/JS, no build step) served by FastAPI: catalog, push-to-talk mi
 shopkeeper dashboard (alerts, prep), delivery list. Installable, shareable link for the WhatsApp
 catalog and bio.
 
+### 3.10 Running more than one worker, and operations
+
+**What is safe across workers (and machines):** all order state is in Postgres.
+- `confirm_order` is idempotent in the database: the quote row is locked (`SELECT … FOR UPDATE`) and
+  `order_quotes.used_order_id` records the order, so a repeated "haan", a retried webhook or two
+  workers racing on the same quote create exactly one order.
+- WhatsApp deliveries are deduplicated by `wa_inbound.message_id` (primary key).
+- Onboarding steps live on the customer row; reminders are claimed with `FOR UPDATE SKIP LOCKED`.
+- Same-day stock is taken with a conditional `UPDATE … WHERE stock_qty >= qty`, and a trigger gives it
+  back when the order is cancelled, released or a no-show.
+
+**What is per-connection:** a voice WebSocket's audio buffer, VAD state and the reply task live in
+the worker that holds the socket. That is fine (a call is one socket), but a load balancer must keep
+the socket on one worker, which WebSockets do by nature. If the socket drops, the customer reconnects
+and starts a new utterance; nothing is ordered without the read-back and "haan".
+
+**Not shared across workers:** the Excel export debounce and the 10-minute prep-plan cache are
+in-process. Two workers may both rebuild the file; the write is atomic, so the result is the same.
+
+**Time:** "today" is always the shop's date (`app.timeutil.shop_today`, `SHOP_TIMEZONE`, default
+Asia/Kolkata), and text-to-SQL runs with the session time zone set to the shop's, so `current_date`
+agrees. A container in UTC would otherwise flip the date at 05:30 IST.
+
+**Operations:**
+- `/health/live` (process up) and `/health/ready` (database answers, `nl2sql_reader` exists, no
+  migration pending; 503 otherwise) for the orchestrator.
+- JSON logs, one object per line, each with `request_id` (from `X-Request-ID` or generated, echoed in
+  the response). Voice turns log `turn_id`, `stt_ms`, `agent_ms`, `first_audio_ms`, `tts_ms` and the
+  outcome (`spoken`, `barge_in`, `interrupted_before_audio`); WhatsApp turns log `stt_ms`, `agent_ms`.
+- LLM calls retry timeouts, 429 and 5xx with jittered backoff inside one time budget, and log every
+  failure, so a fall-back to rules is visible.
+
 ## 4. Technology choices (all free)
 
 | Concern | Choice | Why |

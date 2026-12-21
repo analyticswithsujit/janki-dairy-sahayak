@@ -11,6 +11,8 @@ from datetime import date
 import psycopg
 import pytest
 
+from app.timeutil import shop_today
+
 # Tests never use the network; drop proxy settings so the in-process WebSocket test client is not proxied.
 for _k in [k for k in os.environ if k.lower() in ("http_proxy", "https_proxy", "all_proxy")]:
     del os.environ[_k]
@@ -66,7 +68,7 @@ def database():
     migrate(OWNER_URL, APP_PW)
     with psycopg.connect(OWNER_URL) as c:
         load_calendar(c)
-        seed(c, date(2025, 1, 1), date.today())
+        seed(c, date(2025, 1, 1), shop_today())
     yield OWNER_URL
     from app.db import close_pool
     close_pool()

@@ -15,6 +15,7 @@ import psycopg
 from app.llm.client import LLM
 from app.llm.writer import phrase, template
 from app.notify.base import Message, Notifier, wa_me_link
+from app.timeutil import shop_today
 
 KINDS = ("reminder_1", "reminder_2", "call_alert", "auto_release")
 _TIME_KEYS = {"reminder_1": ("reminder_1_time", -1), "reminder_2": ("reminder_2_time", -1),
@@ -127,7 +128,7 @@ def customer_reply(conn: psycopg.Connection, phone: str, text: str,
                    today: date | None = None) -> tuple[str, int | None]:
     """WhatsApp reply HAAN/NAHI -> confirm or cancel the nearest open order awaiting confirmation.
     Returns (outcome, order_id) with outcome in confirmed | cancelled | unclear | no_open_order."""
-    today = today or date.today()
+    today = today or shop_today()
     o = conn.execute(
         "select o.id from orders o join customers c on c.id = o.customer_id where c.phone = %s "
         "and o.status in ('placed','confirmed') and o.customer_confirmed_at is null and o.due_date >= %s "

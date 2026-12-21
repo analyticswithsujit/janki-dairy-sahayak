@@ -33,7 +33,7 @@ select d::date as date, it.item,
        coalesce(s.season_lift, 1.0) as season_lift
 from generate_series(%(start)s::date, %(end)s::date, interval '1 day') d
 cross join unnest(%(items)s::text[]) as it(item)
-left join effective_lift e on e.date = d::date and e.item = it.item
+left join {lift_view} e on e.date = d::date and e.item = it.item
 left join season_lift s on s.date = d::date and s.item = it.item
 """
 
@@ -64,8 +64,11 @@ def load_target(conn: psycopg.Connection, start: date, end: date) -> pd.DataFram
     return _df(conn, TARGET_SQL, start=start, end=end)
 
 
-def load_calendar(conn: psycopg.Connection, start: date, end: date) -> pd.DataFrame:
-    return _df(conn, CALENDAR_SQL, start=start, end=end)
+def load_calendar(conn: psycopg.Connection, start: date, end: date, use_learned_lift: bool = True) -> pd.DataFrame:
+    """use_learned_lift=False reads prior lifts only. Backtests must use it: learned_lift is fitted on
+    festivals after the backtest origin, which would leak the future into the past."""
+    view = "effective_lift" if use_learned_lift else "prior_lift"   # fixed names, never user input
+    return _df(conn, CALENDAR_SQL.replace("{lift_view}", view), start=start, end=end)
 
 
 def load_booked(conn: psycopg.Connection, start: date, end: date) -> pd.DataFrame:

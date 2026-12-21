@@ -18,6 +18,7 @@ from pathlib import Path
 import psycopg
 
 from app.config import get_settings
+from app.timeutil import shop_today
 
 log = logging.getLogger(__name__)
 
@@ -78,7 +79,7 @@ def build_workbook(conn: psycopg.Connection, today: date | None = None):
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.utils import get_column_letter
 
-    today = today or date.today()
+    today = today or shop_today()
     wb = Workbook()
     wb.remove(wb.active)
     head_fill = PatternFill("solid", fgColor="8A4B0F")
@@ -122,7 +123,7 @@ def export_google_sheet(conn: psycopg.Connection, sheet_key: str, credentials_fi
     gc = gspread.service_account(filename=credentials_file)
     sh = gc.open_by_key(sheet_key)
     existing = {ws.title: ws for ws in sh.worksheets()}
-    for title, (cols, data) in _tables(conn, date.today()).items():
+    for title, (cols, data) in _tables(conn, shop_today()).items():
         values = [cols] + [[(str(v) if isinstance(v, date) else (float(v) if hasattr(v, "as_integer_ratio") else v))
                             for v in r] for r in data]
         ws = existing.get(title) or sh.add_worksheet(title, rows=max(100, len(values) + 10), cols=len(cols))
