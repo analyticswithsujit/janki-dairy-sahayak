@@ -22,6 +22,7 @@ NUMBER_WORDS = {
     "char": 4, "chaar": 4, "four": 4, "चार": 4, "paanch": 5, "panch": 5, "five": 5, "पांच": 5, "पाँच": 5,
     "chhe": 6, "che": 6, "six": 6, "छह": 6, "छः": 6, "saat": 7, "seven": 7, "सात": 7,
     "aath": 8, "eight": 8, "आठ": 8, "nau": 9, "nine": 9, "नौ": 9, "das": 10, "ten": 10, "दस": 10,
+    "eleven": 11, "twelve": 12, "fifteen": 15, "thirty": 30, "forty": 40, "fifty": 50,
     "barah": 12, "baarah": 12, "बारह": 12, "pandrah": 15, "पंद्रह": 15, "bees": 20, "twenty": 20, "बीस": 20,
     "pachees": 25, "पच्चीस": 25, "tees": 30, "तीस": 30, "chalis": 40, "चालीस": 40, "pachas": 50, "पचास": 50,
     "aadha": 0.5, "adha": 0.5, "आधा": 0.5, "half": 0.5, "dedh": 1.5, "डेढ़": 1.5, "dhai": 2.5, "dhaai": 2.5,

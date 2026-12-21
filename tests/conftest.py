@@ -11,6 +11,10 @@ from datetime import date
 import psycopg
 import pytest
 
+# Tests never use the network; drop proxy settings so the in-process WebSocket test client is not proxied.
+for _k in [k for k in os.environ if k.lower() in ("http_proxy", "https_proxy", "all_proxy")]:
+    del os.environ[_k]
+
 ADMIN_URL = os.environ.get("TEST_DATABASE_ADMIN_URL", "postgresql://postgres:postgres@localhost:5432/postgres")
 TEST_DB = "janki_test"
 APP_PW = "janki_app_test"

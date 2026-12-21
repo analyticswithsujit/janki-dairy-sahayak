@@ -1,0 +1,30 @@
+{"id": "u01", "lang": "hi", "ref": "मुझे दो किलो घी चाहिए", "alt_ref": "mujhe do kilo ghee chahiye", "expected": [["GHEE-DESI", 2]]}
+{"id": "u02", "lang": "hi", "ref": "कल के लिए एक किलो पनीर", "alt_ref": "kal ke liye ek kilo paneer", "expected": [["PANEER-FRESH", 1]]}
+{"id": "u03", "lang": "hi", "ref": "आधा किलो मक्खन भेज दीजिए", "alt_ref": "aadha kilo makhan bhej dijiye", "expected": [["MAKHAN-WHITE", 0.5]]}
+{"id": "u04", "lang": "hi", "ref": "ढाई किलो मलाई पनीर", "alt_ref": "dhai kilo malai paneer", "expected": [["PANEER-MALAI", 2.5]]}
+{"id": "u05", "lang": "hi", "ref": "तीन पैकेट ब्रेड और एक किलो बटर", "alt_ref": "teen packet bread aur ek kilo butter", "expected": [["BREAD-WHITE", 3], ["BUTTER-SALTED", 1]]}
+{"id": "u06", "lang": "hi", "ref": "डेढ़ किलो भैंस का घी", "alt_ref": "dedh kilo bhains ka ghee", "expected": [["GHEE-BHAINS", 1.5]]}
+{"id": "u07", "lang": "hi", "ref": "पांच किलो घी और दस किलो पनीर शादी के लिए", "alt_ref": "paanch kilo ghee aur das kilo paneer shaadi ke liye", "expected": [["GHEE-DESI", 5], ["PANEER-FRESH", 10]]}
+{"id": "u08", "lang": "hi", "ref": "बीस किलो पनीर परसों चाहिए", "alt_ref": "bees kilo paneer parson chahiye", "expected": [["PANEER-FRESH", 20]]}
+{"id": "u09", "lang": "hi", "ref": "हाँ, ऑर्डर पक्का कर दीजिए", "alt_ref": "haan, order pakka kar dijiye", "expected": []}
+{"id": "u10", "lang": "hi", "ref": "मेरा ऑर्डर कहाँ है", "alt_ref": "mera order kahan hai", "expected": []}
+{"id": "u11", "lang": "hinglish", "ref": "2 kilo desi ghee aur 1 kilo paneer chahiye", "alt_ref": "२ किलो देसी घी और १ किलो पनीर चाहिए", "expected": [["GHEE-DESI", 2], ["PANEER-FRESH", 1]]}
+{"id": "u12", "lang": "hinglish", "ref": "kal subah 500 gram butter ghar bhej dena", "alt_ref": "कल सुबह ५०० ग्राम बटर घर भेज देना", "expected": [["BUTTER-SALTED", 0.5]]}
+{"id": "u13", "lang": "hinglish", "ref": "bhaiya 4 packet brown bread", "alt_ref": "भैया ४ पैकेट ब्राउन ब्रेड", "expected": [["BREAD-BROWN", 4]]}
+{"id": "u14", "lang": "hinglish", "ref": "dhai kilo paneer aur aadha kilo makhan", "alt_ref": "ढाई किलो पनीर और आधा किलो मक्खन", "expected": [["PANEER-FRESH", 2.5], ["MAKHAN-WHITE", 0.5]]}
+{"id": "u15", "lang": "hinglish", "ref": "wedding ke liye 25 kilo paneer aur 8 kilo ghee", "alt_ref": "वेडिंग के लिए २५ किलो पनीर और ८ किलो घी", "expected": [["PANEER-FRESH", 25], ["GHEE-DESI", 8]]}
+{"id": "u16", "lang": "hinglish", "ref": "restaurant ke liye 6 kilo paneer kal tak", "alt_ref": "रेस्टोरेंट के लिए ६ किलो पनीर कल तक", "expected": [["PANEER-FRESH", 6]]}
+{"id": "u17", "lang": "hinglish", "ref": "3 kilo malai paneer 25 tarikh ko", "alt_ref": "३ किलो मलाई पनीर २५ तारीख को", "expected": [["PANEER-MALAI", 3]]}
+{"id": "u18", "lang": "hinglish", "ref": "ek kilo bhains ka ghee pack kar dijiye", "alt_ref": "एक किलो भैंस का घी पैक कर दीजिए", "expected": [["GHEE-BHAINS", 1]]}
+{"id": "u19", "lang": "hinglish", "ref": "order 42 cancel kar do", "alt_ref": "ऑर्डर ४२ कैंसिल कर दो", "expected": []}
+{"id": "u20", "lang": "hinglish", "ref": "aaj kitne order pending hain", "alt_ref": "आज कितने ऑर्डर पेंडिंग हैं", "expected": []}
+{"id": "u21", "lang": "en", "ref": "I need two kilos of desi ghee for tomorrow", "alt_ref": null, "expected": [["GHEE-DESI", 2]]}
+{"id": "u22", "lang": "en", "ref": "one kg fresh paneer and half kg white butter please", "alt_ref": null, "expected": [["PANEER-FRESH", 1], ["MAKHAN-WHITE", 0.5]]}
+{"id": "u23", "lang": "en", "ref": "send five packets of white bread home", "alt_ref": null, "expected": [["BREAD-WHITE", 5]]}
+{"id": "u24", "lang": "en", "ref": "fifteen kilos of paneer for a party on Sunday", "alt_ref": null, "expected": [["PANEER-FRESH", 15]]}
+{"id": "u25", "lang": "en", "ref": "1.5 kg salted butter", "alt_ref": null, "expected": [["BUTTER-SALTED", 1.5]]}
+{"id": "u26", "lang": "en", "ref": "yes please confirm the order", "alt_ref": null, "expected": []}
+{"id": "u27", "lang": "en", "ref": "where is my order", "alt_ref": null, "expected": []}
+{"id": "u28", "lang": "en", "ref": "cancel my order", "alt_ref": null, "expected": []}
+{"id": "u29", "lang": "en", "ref": "three kg buffalo ghee", "alt_ref": null, "expected": [["GHEE-BHAINS", 3]]}
+{"id": "u30", "lang": "en", "ref": "thirty kilos of paneer and ten kilos of ghee for a wedding", "alt_ref": null, "expected": [["PANEER-FRESH", 30], ["GHEE-DESI", 10]]}
