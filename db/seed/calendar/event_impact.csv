@@ -1,0 +1,61 @@
+event_key,event_name,event_name_hi,community,event_type,lead_days,ghee_lift,paneer_lift,butter_lift,makhan_lift,bread_lift,why
+chhath_nahay_khay,Chhath: Nahay-Khay (day 1),छठ: नहाय-खाय,Hindu (Bihar),festival,4,3.0,1.2,1.1,1.2,0.8,Families stock ghee for thekua and kaddu-bhaat days ahead. Homes go fully satvik for 4 days.
+chhath_kharna,Chhath: Kharna (day 2),छठ: खरना,Hindu (Bihar),festival,0,3.5,1.1,1.1,1.2,0.8,Rasiya-kheer and roti with ghee; thekua is fried in ghee. Peak ghee day of the year.
+chhath_sandhya_arghya,Chhath: Sandhya Arghya (day 3),छठ: संध्या अर्घ्य,Hindu (Bihar),festival,0,2.0,1.0,1.0,1.0,0.8,Last-minute ghee for prasad and lamps. Shop hours may be short (ghat).
+chhath_usha_arghya,Chhath: Usha Arghya and Parana (day 4),छठ: उषा अर्घ्य / पारण,Hindu (Bihar),festival,0,1.3,1.6,1.2,1.0,1.0,Fast breaks; family feast after the morning arghya brings paneer back.
+chaiti_chhath_nahay_khay,Chaiti Chhath: Nahay-Khay,चैती छठ: नहाय-खाय,Hindu (Bihar),festival,3,2.0,1.1,1.0,1.1,0.9,"Smaller than Kartik Chhath, same rituals."
+chaiti_chhath_kharna,Chaiti Chhath: Kharna,चैती छठ: खरना,Hindu (Bihar),festival,0,2.5,1.0,1.0,1.1,0.9,Kheer and thekua in ghee.
+chaiti_chhath_sandhya_arghya,Chaiti Chhath: Sandhya Arghya,चैती छठ: संध्या अर्घ्य,Hindu (Bihar),festival,0,1.5,1.0,1.0,1.0,0.9,
+chaiti_chhath_usha_arghya,Chaiti Chhath: Usha Arghya,चैती छठ: उषा अर्घ्य,Hindu (Bihar),festival,0,1.1,1.3,1.1,1.0,1.0,
+dhanteras,Dhanteras,धनतेरस,Hindu,festival,2,2.0,1.3,1.2,1.2,1.0,Start of Diwali buying; ghee for diyas and sweets.
+diwali,Diwali / Lakshmi Puja,दीपावली / लक्ष्मी पूजा,Hindu,festival,3,3.0,2.5,1.4,1.5,0.9,"Diyas, puja, home sweets and festive dinner. Top paneer day."
+govardhan_puja,Govardhan Puja / Annakoot,गोवर्धन पूजा / अन्नकूट,Hindu,festival,1,2.0,1.5,1.2,1.5,0.9,Annakoot bhog uses ghee and makhan.
+bhai_dooj_chitragupta,Bhai Dooj / Chitragupta Puja,भाई दूज / चित्रगुप्त पूजा,Hindu (Kayastha big in Patna),festival,1,1.5,2.0,1.2,1.1,1.0,Family meals; Chitragupta Puja is large in Patna's Kayastha community.
+navratri_kalash,Sharadiya Navratri begins (Kalash Sthapana),शारदीय नवरात्रि / कलश स्थापना,Hindu,festival,2,2.0,1.3,1.0,1.2,0.8,Ghee for akhand jyoti (9-day lamp) and havan; many homes stop non-veg.
+durga_saptami,Durga Puja: Saptami (pandals open),दुर्गा पूजा: सप्तमी,Hindu,festival,1,1.5,1.8,1.2,1.1,1.1,Patna pandals open; guests and eating out.
+durga_ashtami,Durga Puja: Maha Ashtami,महाअष्टमी,Hindu,festival,0,2.0,2.0,1.2,1.2,1.0,"Halwa-puri, kanya pujan."
+maha_navami,Durga Puja: Maha Navami,महानवमी,Hindu,festival,0,2.0,2.2,1.2,1.2,1.0,Havan and kanya pujan; fast-breaking feasts.
+vijayadashami,Vijayadashami / Dussehra,विजयादशमी / दशहरा,Hindu,festival,0,1.5,2.0,1.2,1.1,1.0,Parana feasts after 9 days of fasting.
+chaitra_navratri,Chaitra Navratri begins,चैत्र नवरात्रि,Hindu,festival,1,1.5,1.2,1.0,1.1,0.9,Akhand jyoti ghee; vrat food.
+ram_navami,Ram Navami,राम नवमी,Hindu,festival,1,2.0,1.5,1.0,1.2,0.9,"Huge in Patna (Mahavir Mandir, processions); prasad and halwa."
+makar_sankranti,Makar / Tila Sankranti,मकर / तिला संक्रांति,Hindu (Bihar),festival,2,2.0,1.2,1.2,1.3,0.9,"Dahi-chura in the day, khichdi with ghee at night."
+saraswati_puja,Vasant Panchami / Saraswati Puja,वसंत पंचमी / सरस्वती पूजा,Hindu,festival,1,1.5,1.5,1.1,1.0,1.0,Very big with Patna students and hostels; community bhog.
+mahashivratri,Maha Shivratri,महाशिवरात्रि,Hindu,festival,1,1.5,1.2,1.0,1.0,0.9,Fasting food and prasad.
+holika_dahan,Holika Dahan,होलिका दहन,Hindu,festival,2,2.0,2.0,1.3,1.2,1.1,"Malpua, puwa and gujiya are fried in ghee the day before Holi."
+holi,Holi,होली,Hindu,festival,0,2.5,3.0,1.5,1.2,1.3,Party food at home; biggest paneer spike of spring.
+akshaya_tritiya,Akshaya Tritiya,अक्षय तृतीया,Hindu,festival,0,1.2,1.2,1.1,1.0,1.0,Auspicious; some weddings.
+raksha_bandhan,Raksha Bandhan,रक्षा बंधन,Hindu,festival,1,1.5,1.8,1.2,1.1,1.0,Family meals and home sweets.
+janmashtami,Krishna Janmashtami,कृष्ण जन्माष्टमी,Hindu,festival,1,1.8,1.3,1.5,3.0,0.9,Makhan-mishri bhog: biggest makhan day; panjiri in ghee.
+hartalika_teej,Hartalika Teej,हरतालिका तीज,Hindu (Bihar women),festival,2,2.0,1.2,1.0,1.1,0.9,Nirjala fast; thekua and pirukiya fried in ghee.
+jitiya,Jivitputrika (Jitiya) vrat,जीवित्पुत्रिका (जितिया) व्रत,Hindu (Bihar),festival,1,1.5,1.0,1.0,1.0,0.9,Mothers' 24h fast; prasad and parana food.
+vishwakarma_puja,Vishwakarma Puja,विश्वकर्मा पूजा,Hindu,festival,0,1.2,1.3,1.0,1.0,1.0,Workshops and offices hold puja and bhog.
+karwa_chauth,Karwa Chauth,करवा चौथ,Hindu,festival,0,1.1,1.3,1.0,1.0,1.0,Smaller in Patna; evening meal.
+dev_uthani_ekadashi,Dev Uthani Ekadashi (lagan opens),देवउठनी एकादशी,Hindu,festival,0,1.5,1.3,1.1,1.1,1.0,Tulsi vivah; wedding season restarts after Chaturmas.
+kartik_purnima,Kartik Purnima,कार्तिक पूर्णिमा,Hindu,festival,0,1.5,1.2,1.0,1.0,1.0,Ganga snan and Sonepur Mela starts near Patna.
+guru_nanak_jayanti,Guru Nanak Jayanti (Prakash Parv),गुरु नानक जयंती,Sikh,festival,2,1.8,1.5,1.2,1.0,1.0,Karah prasad (atta + ghee) and langar.
+guru_gobind_singh_prakash,Guru Gobind Singh Prakash Parv,गुरु गोबिंद सिंह प्रकाश पर्व,Sikh (Takht Patna Sahib),festival,3,2.5,1.8,1.3,1.0,1.1,Guru Gobind Singh was born in Patna; lakhs visit Takht Sri Harmandir Ji. Expect bulk langar orders.
+mahavir_jayanti,Mahavir Jayanti,महावीर जयंती,Jain,festival,0,1.2,1.1,1.0,1.0,1.0,
+buddha_purnima,Buddha Purnima,बुद्ध पूर्णिमा,Buddhist,festival,0,1.2,1.1,1.0,1.0,1.0,Kheer at home.
+shab_e_barat,Shab-e-Barat,शब-ए-बारात,Muslim,festival,1,1.8,1.0,1.0,1.0,1.1,Suji and chana-dal halwa in ghee.
+eid_ul_fitr,Eid-ul-Fitr,ईद-उल-फ़ित्र,Muslim,festival,3,2.5,1.5,1.3,1.0,1.3,Sewai and sheer khurma in ghee; Chand Raat shopping. Date depends on the moon.
+bakrid,Eid-ul-Adha (Bakrid),ईद-उल-अज़हा (बकरीद),Muslim,festival,2,1.8,1.0,1.1,1.0,1.3,Biryani and sheer khurma; meat-led so paneer flat.
+ashura_muharram,Muharram (Ashura),मुहर्रम (आशूरा),Muslim,festival,1,1.2,1.0,1.0,1.0,1.0,Khichda and sharbat; processions in Patna City.
+chehlum,Chehlum,चेहल्लुम,Muslim,festival,0,1.1,1.0,1.0,1.0,1.0,
+milad_un_nabi,Eid-e-Milad-un-Nabi,ईद-ए-मिलाद-उन-नबी,Muslim,festival,1,1.5,1.2,1.0,1.0,1.1,Sweets and community food.
+christmas_eve,Christmas Eve,क्रिसमस की पूर्व संध्या,Christian,festival,2,1.0,1.3,2.0,1.0,1.8,"Cake baking: butter and bread spike (Kurji, Patna City churches)."
+christmas,Christmas,क्रिसमस,Christian,festival,0,1.0,1.5,1.8,1.0,1.8,
+good_friday,Good Friday,गुड फ्राइडे,Christian,festival,0,1.0,1.0,1.0,1.0,1.2,
+easter,Easter,ईस्टर,Christian,festival,1,1.0,1.2,1.5,1.0,1.4,Baking.
+new_years_eve,New Year's Eve,नववर्ष की पूर्व संध्या,All,civic,1,1.0,2.0,1.8,1.0,1.5,"House parties: paneer tikka, butter, bread."
+new_year,New Year's Day,नववर्ष,All,civic,0,1.0,1.5,1.3,1.0,1.3,
+republic_day,Republic Day,गणतंत्र दिवस,All,civic,0,1.0,1.1,1.0,1.0,1.1,School and office events.
+bihar_diwas,Bihar Diwas,बिहार दिवस,All (Bihar),civic,0,1.0,1.1,1.0,1.0,1.0,
+independence_day,Independence Day,स्वतंत्रता दिवस,All,civic,0,1.0,1.1,1.0,1.0,1.1,
+wedding_muhurat,Shubh vivah muhurat (wedding day),शुभ विवाह मुहूर्त / लगन,Hindu,wedding_day,2,1.5,1.8,1.5,1.2,1.1,Caterers and families buy 1-2 days before. Big event orders should also arrive as advance orders.
+season_lagan,Lagan (wedding) season,लगन का मौसम,Hindu,season,0,1.3,1.4,1.3,1.1,1.0,"Background lift across the whole season from tilak, mehendi and reception orders."
+season_kharmas,Kharmas (no weddings),खरमास,Hindu,season,0,0.95,0.9,0.9,1.0,1.0,No weddings or griha pravesh; event orders drop.
+season_chaturmas,Chaturmas (no weddings),चातुर्मास,Hindu,season,0,1.0,1.0,0.95,1.0,1.0,No weddings; festivals still happen.
+season_sawan,Sawan month,सावन,Hindu,season,0,1.1,1.2,1.0,1.0,1.0,"Many homes go vegetarian, Monday fasts; paneer replaces meat."
+season_navratri,Navratri (9 days),नवरात्रि,Hindu,season,0,1.3,1.2,1.0,1.1,0.9,Vegetarian and vrat food all 9 days.
+season_pitru_paksha,Pitru Paksha,पितृ पक्ष,Hindu,season,0,1.2,1.1,1.0,1.0,1.0,Brahman bhoj with kheer-puri; no celebrations or weddings.
+season_ramadan,Ramadan,रमज़ान,Muslim,season,0,1.2,1.2,1.1,1.0,1.3,Iftar and sehri; bread and ghee up through the month.

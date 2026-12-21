@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+.pytest_cache/
+.ruff_cache/
+models/
+evals/stt/audio/
+evals/**/results/*.json
+!evals/**/results/.gitkeep
+*.egg-info/

@@ -1,0 +1,39 @@
+"""Runtime configuration, read from environment variables (see .env.example)."""
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    database_url: str = "postgresql://janki_app:janki_app_dev@localhost:5432/janki"
+    database_owner_url: str = "postgresql://postgres:postgres@localhost:5432/janki"
+    janki_app_db_password: str = "janki_app_dev"
+
+    jwt_secret: str = "dev-only-secret-change-me-0123456789abcdef"
+    jwt_ttl_minutes: int = 60
+    jwt_algorithm: str = "HS256"
+
+    llm_provider: str = "rules"  # rules | openai_compat
+    llm_base_url: str = "http://localhost:11434/v1"
+    llm_model: str = "qwen3:8b"
+    llm_api_key: str = "ollama"
+    llm_timeout_s: float = 20.0
+
+    notifier: str = "console"  # console | whatsapp_cloud
+    whatsapp_token: str = ""
+    whatsapp_phone_number_id: str = ""
+    whatsapp_api_version: str = "v21.0"
+
+    whisper_model: str = "small"
+    whisper_compute_type: str = "int8"
+    tts_voice: str = "hi-IN-SwaraNeural"
+
+    nl2sql_max_rows: int = 200
+    nl2sql_timeout_ms: int = 3000
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
