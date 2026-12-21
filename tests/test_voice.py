@@ -49,6 +49,15 @@ def test_segmenter_emits_partials_then_one_final():
     assert stt.calls[-1][1] is False and all(p for _, p in stt.calls[:-1])
 
 
+def test_engine_without_partials_gets_only_the_final():
+    stt = ScriptedSTT()
+    stt.supports_partials = False   # hosted STT: one request per utterance
+    s = VoiceSession(stt, Segmenter(EnergyVAD()))
+    ev = stream(s, np.concatenate([silence(0.5), tone(2.0), silence(0.8)]))
+    assert [e.type for e in ev] == ["speech_start", "final"]
+    assert [p for _, p in stt.calls] == [False]
+
+
 def test_short_noise_is_dropped():
     s = VoiceSession(ScriptedSTT(), Segmenter(EnergyVAD()))
     ev = stream(s, np.concatenate([silence(0.3), tone(0.1), silence(0.8)]))
