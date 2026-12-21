@@ -20,6 +20,18 @@ Customer: "haan"
 Sahayak:  "Dhanyavaad ji! Order number 6634 pakka ho gaya, 21 Dec ke liye."
 ```
 
+## Screenshots
+
+| Customer: order read-back | Customer: confirmed | Delivery |
+|---|---|---|
+| ![](docs/screenshots/2-customer-readback.png) | ![](docs/screenshots/3-customer-confirmed.png) | ![](docs/screenshots/5-delivery.png) |
+
+Shopkeeper dashboard (call-to-confirm alerts with a warm call script, 14-day prep plan, Hinglish
+questions answered by firewalled text-to-SQL): [docs/screenshots/4-shopkeeper-dashboard.png](docs/screenshots/4-shopkeeper-dashboard.png)
+
+New here? Read **[docs/WALKTHROUGH.md](docs/WALKTHROUGH.md)** (one order followed through every part,
+plus interview Q&A). On Windows: **[docs/RUN_ON_WINDOWS.md](docs/RUN_ON_WINDOWS.md)**.
+
 ## What it does
 
 | Capability | How |
