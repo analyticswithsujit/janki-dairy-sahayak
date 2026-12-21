@@ -99,7 +99,8 @@ def report(out: dict, hangover_ms: float = 400) -> str:
         groups[(r["lang"], r["cond"])].append(r)
         groups[("all", r["cond"])].append(r)
     lines = [f"# STT eval: faster-whisper `{out['model']}` ({out['compute_type']}, language={out['language']})", "",
-             "| lang | condition | n | WER | CER | entity acc | final STT p50 / p95 ms | est. end-of-speech -> transcript p95 ms |",
+             "| lang | condition | n | WER | CER | entity acc | final STT p50 / p95 ms "
+             "| est. end-of-speech -> transcript p95 ms |",
              "|---|---|---|---|---|---|---|---|"]
     for (lang, cond), rs in sorted(groups.items()):
         ents = [r["entity_ok"] for r in rs if r["entity_ok"] is not None]

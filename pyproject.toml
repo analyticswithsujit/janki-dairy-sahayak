@@ -51,3 +51,4 @@ ignore = ["S101", "S311", "S608", "B008"]  # B008: FastAPI's Depends() idiom
 "tests/*" = ["S105", "S106"]
 "app/config.py" = ["S105"]   # dev-only defaults; production refuses to start with them (app/api/main.py)
 "app/api/schemas.py" = ["S105"]
+"evals/*" = ["S603", "S607"]  # fixed ffmpeg argv, no shell
