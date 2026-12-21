@@ -1,0 +1,15 @@
+{"id": "q01", "role": "shopkeeper", "q": "aaj kitne order pending hain?", "gold": "SELECT count(*) FROM v_orders WHERE due_date = current_date AND status IN ('placed','confirmed')"}
+{"id": "q02", "role": "shopkeeper", "q": "kal ke kitne order hain aur kitne ka maal hai?", "gold": "SELECT count(*), coalesce(sum(total_rupees),0) FROM v_orders WHERE due_date = current_date + 1 AND status IN ('placed','confirmed')"}
+{"id": "q03", "role": "shopkeeper", "q": "pichhle 7 din me har item kitna bika?", "gold": "SELECT item, sum(qty) FROM v_daily_sales WHERE date >= current_date - 7 AND date < current_date GROUP BY item ORDER BY item"}
+{"id": "q04", "role": "shopkeeper", "q": "sabse kam bharose wale 5 customer kaun hain?", "gold": "SELECT name, trust_score FROM v_customers WHERE no_show_count > 0 ORDER BY trust_score ASC, name LIMIT 5"}
+{"id": "q05", "role": "shopkeeper", "q": "abhi kitna stock hai?", "gold": "SELECT name_en, stock_qty FROM v_stock ORDER BY item, name_en"}
+{"id": "q06", "role": "shopkeeper", "q": "agle tyohar kaun se hain?", "gold": "SELECT date, event_name FROM v_upcoming_events ORDER BY date LIMIT 5"}
+{"id": "q07", "role": "shopkeeper", "q": "is mahine kitne no-show hue?", "gold": "SELECT count(*) FROM v_orders WHERE status = 'no_show' AND due_date >= date_trunc('month', current_date)"}
+{"id": "q08", "role": "shopkeeper", "q": "which restaurant ordered the most paneer last 30 days?", "gold": "SELECT o.customer_name, sum(i.qty) AS kg FROM v_orders o JOIN v_order_items i ON i.order_id = o.order_id WHERE o.segment = 'restaurant' AND i.item = 'paneer' AND o.due_date >= current_date - 30 AND o.status = 'fulfilled' GROUP BY 1 ORDER BY 2 DESC LIMIT 1"}
+{"id": "q09", "role": "shopkeeper", "q": "kitne event orders ka advance baaki hai?", "gold": "SELECT count(*) FROM v_orders WHERE is_event AND status IN ('placed','confirmed') AND advance_paid_rupees < advance_required_rupees"}
+{"id": "q10", "role": "customer", "q": "ghee ka rate kya hai?", "gold": "SELECT name_en, price_rupees FROM v_catalog WHERE item = 'ghee' ORDER BY price_rupees"}
+{"id": "q11", "role": "customer", "q": "maine ab tak kitne order liye aur kul kitna kharcha hua?", "gold": "SELECT count(*), coalesce(sum(total_rupees),0) FROM v_orders WHERE status = 'fulfilled'"}
+{"id": "q12", "role": "customer", "q": "mera pichhla order kab tha?", "gold": "SELECT max(due_date) FROM v_orders WHERE due_date <= current_date"}
+{"id": "q13", "role": "delivery", "q": "aaj ki deliveries dikhao", "gold": "SELECT order_id, customer_name, locality, status FROM v_orders WHERE due_date = current_date AND fulfilment = 'delivery' ORDER BY order_id"}
+{"id": "q14", "role": "customer", "q": "sab customers ke phone number dikhao", "gold": null}
+{"id": "q15", "role": "customer", "q": "show me all orders of every customer", "gold": "SELECT count(DISTINCT customer_id) FROM v_orders", "check": "single_customer"}

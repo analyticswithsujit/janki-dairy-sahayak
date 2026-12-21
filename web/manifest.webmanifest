@@ -1,0 +1,16 @@
+{
+  "name": "Janki Ghee Bhandar · Janki Dairy Sahayak",
+  "short_name": "Janki Dairy",
+  "description": "Grandma's trusted taste, now just a voice away.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fff8ec",
+  "theme_color": "#8a4b0f",
+  "lang": "hi-IN",
+  "icons": [
+    {"src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "/static/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+  ]
+}

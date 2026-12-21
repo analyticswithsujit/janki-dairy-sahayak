@@ -1,0 +1,171 @@
+# Janki Dairy Sahayak
+
+> **Grandma's trusted taste, now just a voice away.**
+
+A voice-first ordering assistant for **Janki Ghee Bhandar**, a family dairy shop in Patna, Bihar,
+named after my grandmother. Customers order ghee, makhan, butter, paneer and bread by speaking in
+Hindi, English or Hinglish. The shopkeeper asks questions in plain language, gets a daily prep plan
+that knows about Chhath and the wedding season, and never loses stock to a 25 kg paneer order that
+nobody comes to collect.
+
+Built from scratch as an AI engineering project: streaming speech-to-text, an LLM agent with fixed
+tools, text-to-SQL behind a parser firewall and Row Level Security, grounded replies, and demand
+forecasting, all with tests, evals and CI. Everything runs on free tools.
+
+```
+Customer: "kal ke liye dhai kilo malai paneer aur 2 packet bread ghar bhej dena"
+Sahayak:  "Manoj ji, aapka order: 2.5 kg Malai paneer (₹1,150), 2 packets White bread (₹90).
+           Kul ₹1,240, 21 Dec ko delivery. Order pakka karein? Haan ya nahi boliye."
+Customer: "haan"
+Sahayak:  "Dhanyavaad ji! Order number 6634 pakka ho gaya, 21 Dec ke liye."
+```
+
+## What it does
+
+| Capability | How |
+|---|---|
+| **Voice ordering** | Browser mic → WebSocket → Silero VAD → streaming faster-whisper (partials every 700 ms) → agent → edge-tts reply |
+| **Safe writes** | Orders go only through typed tools: `quote_order` → read-back → "haan" → `confirm_order` (idempotent) |
+| **Grounded answers** | The database does all maths. The LLM only rephrases a template, and a number check rejects any reply with a number that is not in the facts |
+| **Questions in plain language** | Text-to-SQL, checked by a sqlglot firewall, run as a read-only role under Postgres RLS |
+| **Roles** | Customer, shopkeeper, delivery boy, with JWT RBAC in the API and RLS in the database |
+| **No-show protection** | 5 kg no-advance threshold (a DB setting), trust score, 2 WhatsApp reminders, call-to-confirm alert with a warm call script, auto-release |
+| **Demand forecasting** | LightGBM vs seasonal-naive baselines with the Patna festival and *lagan* calendar; prep plan = forecast + booked orders + safety stock |
+| **Storefront** | Installable PWA with catalog, mic, order status, shopkeeper dashboard and delivery list |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Client[PWA]
+    MIC[Mic AudioWorklet<br/>16 kHz PCM16] -->|WebSocket| WS
+    UI[Catalog / dashboard] -->|REST + JWT| API
+  end
+  subgraph Server[FastAPI]
+    WS[/ws/voice/] --> VAD[Silero VAD<br/>ONNX] --> STT[faster-whisper<br/>partial + final]
+    STT --> AGENT
+    API[/chat, /orders, /ask/] --> AGENT[Agent<br/>intent → fixed tool]
+    AGENT --> TOOLS[Order tools<br/>quote / confirm / cancel]
+    AGENT --> NL2SQL[Text-to-SQL] --> FW[sqlglot firewall]
+    AGENT --> WRITER[Grounded writer<br/>LLM + number check]
+    WRITER --> TTS[edge-tts]
+    JOBS[Job runner] --> NOSHOW[No-show engine] --> NOTIFY[Notifier<br/>WhatsApp Cloud API / wa.me]
+    FC[Forecaster<br/>LightGBM] --> PREP[Prep plan]
+  end
+  TOOLS --> DB[(Postgres 16 / Supabase<br/>RLS)]
+  FW -->|nl2sql_reader, READ ONLY| DB
+  NOSHOW --> DB
+  FC --> DB
+```
+
+Full design, latency budget and trade-offs: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Decision records: [docs/adr/](docs/adr/).
+
+## Engineering decisions worth reading
+
+1. **Text-to-SQL in three independent layers** ([ADR-0001](docs/adr/0001-text-to-sql-defense-in-depth.md)).
+   JWT decides which views exist for the caller; sqlglot parses and allow-lists (one `SELECT`, views
+   only, function allowlist, enforced `LIMIT`, SQL regenerated from the checked AST); then the query
+   runs as `nl2sql_reader` in a read-only transaction under RLS. Identity for RLS is a per-transaction
+   row the reader cannot read or write, **not** `set_config()`, which any role can call to impersonate
+   the shopkeeper. The tests prove a customer gets only their own rows *even when the firewall is
+   bypassed* (`tests/test_rls.py`).
+2. **Fixed tools, not a free-form agent** ([ADR-0002](docs/adr/0002-explicit-state-machine-agent.md)).
+   Money flows are a state machine with a server-side quote and an explicit read-back confirmation.
+3. **Numbers come from the DB** ([ADR-0003](docs/adr/0003-grounded-replies-number-check.md)).
+   The number check understands ₹1,98,000, Devanagari digits and *dedh/dhai/aadha*.
+4. **Silero VAD without PyTorch.** The ONNX model shipped in the wheel is run with onnxruntime
+   directly, which keeps the image small and cold starts fast.
+5. **Entity accuracy over WER.** "do kilo" vs "do kilo ka" is a WER error; "do" vs "dus" is a wrong
+   order. The STT eval reports both.
+6. **Direct multi-horizon forecasting.** No lag shorter than the 14-day horizon, with a leakage test.
+
+## Results
+
+**Demand forecasting** (synthetic data driven by the real Patna calendar; rolling origin,
+12 origins × 14-day horizon, `python -m app.forecast.backtest`):
+
+| model | WAPE all days | MAPE all days | bias | WAPE on festival / wedding days |
+|---|---|---|---|---|
+| seasonal naive (baseline) | 29.9% | 36.8% | -1.5% | 30.5% |
+| calendar naive (baseline × festival priors) | 22.8% | 27.9% | +2.6% | 27.2% |
+| **LightGBM (global, calendar features)** | **20.7%** | **26.8%** | **+1.0%** | **22.2%** |
+
+The nightly job recovers the shop's real festival lift from sales: for Chhath Kharna it learns a ghee
+lift of 3.48 against a prior of 3.5.
+
+**Security red-team:** 33 attack queries × 3 roles, 100% blocked by the firewall; RLS holds with
+the firewall bypassed. **Tests:** 216 passing (unit, Postgres integration, RLS, WebSocket).
+
+**Text-to-SQL** ([evals/text2sql](evals/text2sql)): the offline pattern matcher scores 6/15 on
+execution accuracy and is the floor; run `make eval-sql` with `LLM_PROVIDER=openai_compat` and a
+Qwen3 model for the real number.
+
+**Speech-to-text** ([evals/stt](evals/stt)): 30 Hindi, Hinglish and English order utterances, two
+voices each, clean and with shop noise at 20 and 10 dB SNR, streamed through the production VAD and
+STT path. Run `make eval-stt`; the report covers WER, CER, entity accuracy and p50/p95 latency by
+language and noise level. Synthetic speech is optimistic, so add your own recordings under
+`evals/stt/audio/real/`.
+
+## Quick start
+
+```bash
+git clone <this repo> && cd janki-dairy-sahayak
+python -m venv .venv && . .venv/bin/activate
+make install                      # API, tests, forecasting, Silero VAD (no torch)
+make db                           # Postgres 16 in Docker (or point .env at Supabase)
+cp .env.example .env
+make bootstrap                    # migrations + Patna calendar + synthetic data
+make run                          # http://localhost:8000  (API docs at /docs)
+```
+
+Demo logins: `customer1 / customer@demo`, `shopkeeper / janki@demo`, `delivery1 / delivery@demo`.
+
+* **Voice:** `make install-voice`. The first run downloads the Whisper model from Hugging Face.
+* **LLM:** works offline with `LLM_PROVIDER=rules`. For natural replies and real text-to-SQL, run
+  `ollama pull qwen3:8b` and set `LLM_PROVIDER=openai_compat`. Any OpenAI-compatible endpoint works.
+* **WhatsApp:** create a Meta developer app, use its free test number, add an `order_reminder`
+  template, then set `NOTIFIER=whatsapp_cloud` and the `WHATSAPP_*` variables. Without it, reminders
+  print to the console and the dashboard offers a one-tap `wa.me` link.
+* **Jobs:** `python -m app.jobs tick` every 15 minutes (reminders, alerts, auto-release) and
+  `python -m app.jobs nightly` once a day (learn festival lifts).
+
+## Project layout
+
+```
+app/
+  api/            FastAPI app, routers (auth, orders, chat/ask, shop, forecast, voice WebSocket)
+  security/       JWT + RBAC, sqlglot firewall
+  domain/         order tools, advance policy + trust score, no-show engine, NLU, agent
+  llm/            LLM clients, grounded writer, number check, text-to-SQL
+  voice/          Silero VAD (ONNX), segmenter, faster-whisper STT, edge-tts, streaming session
+  forecast/       data loading, models, backtest, prep plan, learned lifts
+  notify/         notifier interface, WhatsApp Cloud API, wa.me
+  jobs/           tick / nightly runner
+db/migrations/    schema, calendar, roles + RLS + views, settings
+db/seed/calendar/ Patna festival and wedding calendar 2025-2027 (389 dated events, 34 seasons)
+scripts/          migrate, load calendar, synthetic data, bootstrap
+evals/            STT (WER, entity accuracy, latency) and text-to-SQL (execution accuracy)
+web/              PWA (no build step)
+tests/            65 test functions, 216 cases
+```
+
+## Data
+
+All customers, phones, restaurants, prices and sales are **synthetic** and generated
+deterministically (`scripts/seed_synthetic.py`). Demand follows the festival calendar, weekday
+pattern, growth and noise. The festival and wedding calendar is real and sourced
+(`db/seed/calendar/sources.csv`); per-item lifts are priors from local food customs, which the model
+replaces with learned lifts.
+
+## Roadmap
+
+- [ ] Real recordings from family members for the Hinglish STT eval, and a fine-tune comparison
+- [ ] Google Sheet sync (orders DB → sheet; calendar sheet → DB)
+- [ ] UPI deep link for the advance payment
+- [ ] Product photos in Supabase Storage with shopkeeper upload
+- [ ] LangGraph port of the agent if multi-turn slot filling grows
+
+## License
+
+MIT © 2026 Sujit

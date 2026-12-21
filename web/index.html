@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Janki Ghee Bhandar · Janki Dairy Sahayak</title>
+  <meta name="description" content="Grandma's trusted taste, now just a voice away. Ghee, makhan, butter, paneer and bread from Patna.">
+  <meta name="theme-color" content="#8a4b0f">
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <link rel="icon" href="/static/icons/icon.svg">
+  <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img src="/static/icons/icon.svg" alt="" width="44" height="44">
+      <div><h1>Janki Ghee Bhandar</h1><p class="slogan">Grandma's trusted taste, now just a voice away.</p></div>
+    </div>
+    <div id="who"></div>
+  </header>
+
+  <main>
+    <section id="login" class="card">
+      <h2>Login</h2>
+      <form id="login-form">
+        <input name="username" placeholder="username" autocomplete="username" required>
+        <input name="password" type="password" placeholder="password" autocomplete="current-password" required>
+        <button>Login</button>
+      </form>
+      <p class="hint">Demo: customer1 / customer@demo · shopkeeper / janki@demo · delivery1 / delivery@demo</p>
+    </section>
+
+    <section id="customer" class="hidden">
+      <div class="card talk">
+        <h2>Janki Dairy Sahayak</h2>
+        <p class="hint">Mic dabaiye aur boliye, jaise "kal ke liye 2 kilo ghee aur 1 kilo paneer".</p>
+        <button id="mic" class="mic" aria-pressed="false">🎙️ Boliye</button>
+        <p id="partial" class="partial" aria-live="polite"></p>
+        <div id="chat" class="chat" aria-live="polite"></div>
+        <div class="quick"><button data-say="haan">Haan, pakka</button><button data-say="nahi">Nahi</button>
+          <button data-say="mera order kahan hai">Mera order</button></div>
+        <form id="text-form"><input name="text" placeholder="Ya yahan likhiye…" maxlength="500"><button>Bhejiye</button></form>
+      </div>
+      <div class="card"><h2>Mere orders</h2><table id="my-orders"></table></div>
+    </section>
+
+    <section id="shopkeeper" class="hidden">
+      <div class="card"><h2>Call-to-confirm alerts</h2><div id="alerts"></div></div>
+      <div class="card"><h2>Agle 14 din: prep suggestion</h2><div id="events"></div><div class="scroll"><table id="prep"></table></div></div>
+      <div class="card"><h2>Poochhiye (text-to-SQL)</h2>
+        <form id="ask-form"><input name="q" placeholder="aaj kitne order pending hain?"><button>Poochhiye</button></form>
+        <pre id="ask-out"></pre></div>
+      <div class="card"><h2>Niyam (settings)</h2><table id="settings"></table></div>
+    </section>
+
+    <section id="delivery" class="hidden">
+      <div class="card"><h2>Aaj ki deliveries</h2><table id="deliveries"></table></div>
+    </section>
+
+    <section class="card"><h2>Hamara maal</h2><div id="catalog" class="grid"></div></section>
+  </main>
+  <footer>Janki Ghee Bhandar, Patna · Made with love in memory of Janki Devi</footer>
+  <script src="/static/app.js" type="module"></script>
+</body>
+</html>
