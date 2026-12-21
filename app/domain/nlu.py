@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 
-from app.domain.catalog import alias_index, normalise
+from app.domain.catalog import alias_index, fold, normalise
 from app.llm.client import LLM, parse_json
 
 _DEV = str.maketrans("०१२३४५६७८९", "0123456789")
@@ -26,8 +26,10 @@ NUMBER_WORDS = {
     "barah": 12, "baarah": 12, "बारह": 12, "pandrah": 15, "पंद्रह": 15, "bees": 20, "twenty": 20, "बीस": 20,
     "pachees": 25, "पच्चीस": 25, "tees": 30, "तीस": 30, "chalis": 40, "चालीस": 40, "pachas": 50, "पचास": 50,
     "aadha": 0.5, "adha": 0.5, "आधा": 0.5, "half": 0.5, "dedh": 1.5, "डेढ़": 1.5, "dhai": 2.5, "dhaai": 2.5,
-    "ढाई": 2.5, "sawa": 1.25, "सवा": 1.25, "pav": 0.25, "paav": 0.25, "पाव": 0.25,
+    "ढाई": 2.5, "to": 2, "तो": 2, "sawa": 1.25, "सवा": 1.25, "pav": 0.25, "paav": 0.25, "पाव": 0.25,
 }
+# Accept the de-aspirated, nukta-less spellings Whisper produces ("डेढ़" -> "डेड", "ढाई" -> "डाई").
+NUMBER_WORDS.update({fold(k).replace("\u093c", ""): v for k, v in list(NUMBER_WORDS.items())})
 _NUM_ALT = "|".join(sorted((re.escape(w) for w in NUMBER_WORDS), key=len, reverse=True))
 UNIT_RE = r"(?P<unit>kilo|kilos|kg|kgs|kilogram|किलो|gram|grams|gm|gms|g|ग्राम|packet|packets|pkt|pack|पैकेट)?"
 QTY_RE = re.compile(rf"(?<![\w.])(?P<num>\d+(?:\.\d+)?|{_NUM_ALT})(?!\w)\s*{UNIT_RE}(?!\w)")
@@ -67,9 +69,16 @@ def _qty(num: str, unit: str | None) -> Decimal:
     return n
 
 
+MISHEARD = {"to", "तो"}  # Whisper's mishearing of "do"/"दो"; only a quantity when a unit follows
+
+
 def _strong(m: re.Match) -> bool:
     """Digits, or a number word with a unit ("do kilo"), are unambiguous quantities."""
     return bool(re.fullmatch(r"\d+(\.\d+)?", m.group("num")) or m.group("unit"))
+
+
+def _valid(m: re.Match) -> bool:
+    return m.group("num") not in MISHEARD or bool(m.group("unit"))
 
 
 def parse_date(text: str, today: date) -> date | None:
@@ -96,12 +105,13 @@ def parse_date(text: str, today: date) -> date | None:
 def rule_parse(text: str, products: list[dict], today: date) -> Parsed:
     t = normalise(text).translate(_DEV)
     words = set(t.split())
+    tf = fold(t)   # same offsets as t
     # Product mentions, longest alias first, non-overlapping
     taken: list[tuple[int, int, dict]] = []
     for alias, p in alias_index(products):
         if not alias:
             continue
-        for m in re.finditer(rf"(?<!\w){re.escape(alias)}(?!\w)", t):
+        for m in re.finditer(rf"(?<!\w){re.escape(alias)}(?!\w)", tf):
             if all(m.end() <= s or m.start() >= e for s, e, _ in taken):
                 taken.append((m.start(), m.end(), p))
     taken.sort(key=lambda x: x[0])
@@ -120,9 +130,9 @@ def rule_parse(text: str, products: list[dict], today: date) -> Parsed:
             seg = t[prev_end:s]
             # A bare number word ("do") only counts right before the product: "ghee de do" is not 2 kg.
             before = [m for m in QTY_RE.finditer(seg)
-                      if _strong(m) or not seg[m.end():].strip()]
+                      if _valid(m) and (_strong(m) or not seg[m.end():].strip())]
             nxt = taken[i + 1][0] if i + 1 < len(taken) else len(t)
-            after = next((m for m in QTY_RE.finditer(t[e:nxt]) if _strong(m)), None)
+            after = next((m for m in QTY_RE.finditer(t[e:nxt]) if _strong(m) and _valid(m)), None)
             if before:
                 mm = before[-1]
             elif after:

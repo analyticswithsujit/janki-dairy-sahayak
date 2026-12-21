@@ -26,6 +26,10 @@ def lines(text):
     ("दो किलो पनीर", [("PANEER-FRESH", Decimal(2))]),
     ("3 packet bread", [("BREAD-WHITE", Decimal(3))]),
     ("ghee de do", [("GHEE-DESI", Decimal(1))]),              # "do" is a verb here, not 2
+    ("मुझे तो किलो गी चाही", [("GHEE-DESI", Decimal(2))]),     # real Whisper-small output for "दो किलो घी"
+    ("मुझे तो घी चाहिए", [("GHEE-DESI", Decimal(1))]),         # "तो" without a unit is not a number
+    ("डेड किलो बैंस का गी", [("GHEE-BHAINS", Decimal("1.5"))]),
+    ("sawa kilo paneer", [("PANEER-FRESH", Decimal("1.25"))]),
     ("I need 1.5 kg paneer and 2 kg desi ghee", [("PANEER-FRESH", Decimal("1.5")), ("GHEE-DESI", Decimal(2))]),
 ])
 def test_order_lines(text, expected):

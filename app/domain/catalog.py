@@ -14,6 +14,16 @@ def normalise(text: str) -> str:
     return re.sub(r"\s+", " ", t).strip()
 
 
+# Whisper often drops Hindi aspiration ("घी" -> "गी", "भैंस" -> "बैंस"). Folding aspirated consonants to
+# their plain partners on both sides makes product matching robust to that. One code point maps to one,
+# so string offsets are unchanged.
+_ASPIRATION = str.maketrans("घधभखछझठढफथ", "गदबकचजटडपत")
+
+
+def fold(text: str) -> str:
+    return text.translate(_ASPIRATION)
+
+
 def load_products(conn: psycopg.Connection) -> list[dict]:
     return conn.execute(
         "select id, sku, item, name_en, name_hi, aliases, unit, price_paise, stock_qty, no_advance_max_qty, "
@@ -25,14 +35,14 @@ def alias_index(products: list[dict]) -> list[tuple[str, dict]]:
     pairs = []
     for p in products:
         for a in {*p["aliases"], p["name_en"], p["name_hi"], p["sku"]}:
-            pairs.append((normalise(a), p))
+            pairs.append((fold(normalise(a)), p))
     return sorted(pairs, key=lambda x: -len(x[0]))
 
 
 def resolve(ref: str, products: list[dict]) -> dict | None:
-    n = normalise(ref)
+    n = fold(normalise(ref))
     for p in products:
-        if p["sku"].lower() == n:
+        if p["sku"].lower() == normalise(ref):
             return p
     for alias, p in alias_index(products):
         if alias and (n == alias or re.search(rf"(?<!\w){re.escape(alias)}(?!\w)", n)):
