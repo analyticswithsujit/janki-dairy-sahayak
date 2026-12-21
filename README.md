@@ -1,5 +1,10 @@
 # Janki Dairy Sahayak
 
+[![CI](https://github.com/analyticswithsujit/janki-dairy-sahayak/actions/workflows/ci.yml/badge.svg)](https://github.com/analyticswithsujit/janki-dairy-sahayak/actions/workflows/ci.yml)
+![Python 3.12](https://img.shields.io/badge/python-3.12-blue)
+![Postgres 16](https://img.shields.io/badge/postgres-16-336791)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
+
 > **Grandma's trusted taste, now just a voice away.**
 
 A voice-first ordering assistant for **Janki Ghee Bhandar**, a family dairy shop in Patna, Bihar,
@@ -59,6 +64,18 @@ plus interview Q&A). On Windows: **[docs/RUN_ON_WINDOWS.md](docs/RUN_ON_WINDOWS.
 | **New customer details** | Before the first order: name, type, full address and landmark, one question at a time. The area gives the distance from the shop; "ghar bhej do" uses the saved address, or becomes pickup beyond the delivery radius. Customers are tagged Naya / Regular / Dhyan dein from order history |
 | **Shopkeeper's Excel** | Every order change rebuilds `exports/janki_orders.xlsx` (today and tomorrow, all orders, customers, rates); optional Google Sheet; one way only, so Excel can never change an order |
 | **Storefront** | Installable PWA with catalog, mic, order status, shopkeeper dashboard and delivery list |
+
+## How this was built
+
+I designed and directed this project and built it with **Claude Code** as my pair programmer. I set
+the requirements, the guardrails (database does all maths, fixed order tools, three security layers,
+free tools only) and every product decision; the agent wrote the code under that direction; and
+nothing shipped until tests, evals or an external senior review had checked it. Those checks caught
+real defects, including an RLS identity spoof, a backtest leak that flattered the model by up to
+1.1 WAPE points, and Whisper mishearing "दो किलो घी" (fixed: 50% → 63% of orders understood).
+
+The full account, with who did what, my decisions and every defect caught:
+**[docs/BUILDING_WITH_AI.md](docs/BUILDING_WITH_AI.md)**.
 
 ## Architecture
 

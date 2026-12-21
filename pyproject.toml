@@ -1,6 +1,6 @@
 [project]
 name = "janki-dairy-sahayak"
-version = "0.1.0"
+version = "0.3.0"
 description = "Voice-first ordering assistant for Janki Ghee Bhandar, Patna. Grandma's trusted taste, now just a voice away."
 authors = [{ name = "Sujit Kumar" }]
 readme = "README.md"

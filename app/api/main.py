@@ -26,7 +26,7 @@ async def lifespan(_: FastAPI):
     close_pool()
 
 
-app = FastAPI(title="Janki Dairy Sahayak", version="0.1.0", lifespan=lifespan,
+app = FastAPI(title="Janki Dairy Sahayak", version="0.3.0", lifespan=lifespan,
               description="Grandma's trusted taste, now just a voice away. "
                           "Voice ordering for Janki Ghee Bhandar, Patna.")
 for r in (auth.router, orders.router, assistant.router, shop.router, forecast.router, voice.router, wa_sim.router):
