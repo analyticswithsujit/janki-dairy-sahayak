@@ -44,7 +44,11 @@ OWNER_URL = _url(ADMIN_URL, TEST_DB)
 APP_URL = _url(ADMIN_URL, TEST_DB, "janki_app", APP_PW)
 os.environ.update(DATABASE_URL=APP_URL, DATABASE_OWNER_URL=OWNER_URL, JANKI_APP_DB_PASSWORD=APP_PW,
                   LLM_PROVIDER="rules", NOTIFIER="console", SHEET_SYNC="false",
-                  JWT_SECRET="test-secret-0123456789abcdef0123456789")
+                  JWT_SECRET="test-secret-0123456789abcdef0123456789",
+                  # Limits stay on (the code path runs in every test) but high; test_ratelimit lowers them.
+                  RATE_LOGIN_PER_IP_PER_MIN="100000", RATE_LOGIN_FAILURES_PER_15MIN="100000",
+                  RATE_TURNS_PER_USER_PER_MIN="100000", RATE_ASK_PER_USER_PER_MIN="100000",
+                  RATE_VOICE_CONN_PER_USER_PER_MIN="100000")
 
 
 def pytest_collection_modifyitems(config, items):

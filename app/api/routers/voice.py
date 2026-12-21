@@ -31,6 +31,7 @@ from app.domain.agent import handle_turn
 from app.llm.client import LLM, get_llm
 from app.obs import new_id
 from app.security.auth import Principal, decode_token
+from app.security.ratelimit import hit, limits
 from app.sheets.export import request_sync
 from app.voice.audio import pcm16_to_float
 from app.voice.session import VoiceSession
@@ -70,6 +71,11 @@ async def voice_ws(ws: WebSocket, token: str = "", lang: str = "hinglish"):
         principal = decode_token(token)
     except HTTPException:
         await ws.close(code=4401)
+        return
+    who = f"user:{principal.user_id}" if principal.user_id else f"name:{principal.username}"
+    v = await anyio.to_thread.run_sync(hit, limits()["voice_conn"], who)
+    if not v.allowed:
+        await ws.close(code=4429)   # app-defined close code: too many connections
         return
     # Resolved only after auth, so an unauthenticated socket never triggers model loading.
     factory = getattr(ws.app.state, "voice_deps", None) or voice_deps
@@ -130,7 +136,11 @@ async def voice_ws(ws: WebSocket, token: str = "", lang: str = "hinglish"):
         else:
             job["mute"] = True
 
-    def start_reply(text: str, stt_ms: int | None = None) -> None:
+    async def start_reply(text: str, stt_ms: int | None = None) -> None:
+        v = await anyio.to_thread.run_sync(hit, limits()["turn"], who)   # same budget as /chat and WhatsApp
+        if not v.allowed:
+            await send_json({"type": "error", "error": "rate_limited", "retry_after_s": v.retry_after_s})
+            return
         job["task"] = asyncio.create_task(respond(text, time.perf_counter(), stt_ms))
         job["task"].add_done_callback(_log_failure)
 
@@ -151,7 +161,7 @@ async def voice_ws(ws: WebSocket, token: str = "", lang: str = "hinglish"):
                     await send_json(ev.as_json())
                     if ev.type == "final" and ev.text.strip():
                         await _wait_previous(job)
-                        start_reply(ev.text, (ev.metrics or {}).get("stt_ms"))
+                        await start_reply(ev.text, (ev.metrics or {}).get("stt_ms"))
             elif msg.get("text"):
                 try:
                     payload = json.loads(msg["text"])
@@ -161,7 +171,7 @@ async def voice_ws(ws: WebSocket, token: str = "", lang: str = "hinglish"):
                 if payload.get("type") == "text" and str(payload.get("text", "")).strip():
                     await interrupt()
                     await _wait_previous(job)
-                    start_reply(str(payload["text"])[:500])
+                    await start_reply(str(payload["text"])[:500])
     except WebSocketDisconnect:
         pass
     finally:

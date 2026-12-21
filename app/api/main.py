@@ -42,6 +42,7 @@ def healthz() -> dict:
 
 
 @app.get("/health/ready", tags=["ops"])
+@app.get("/readyz", tags=["ops"])
 def ready() -> JSONResponse:
     """Readiness: send traffic here only if the database answers, the text-to-SQL role exists, and every
     migration in the image has been applied."""

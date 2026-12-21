@@ -74,3 +74,8 @@ def test_voice_turn_is_logged_with_stage_timings(client, customer_h, caplog):
     turns = [r for r in caplog.records if r.getMessage() == "voice_turn"]
     assert turns and turns[0].intent == "smalltalk" and turns[0].outcome == "spoken"
     assert isinstance(turns[0].agent_ms, int) and turns[0].tts_ms >= 0 and len(turns[0].turn_id) == 16
+
+
+@pytest.mark.db
+def test_readyz_alias(client):
+    assert client.get("/readyz").json()["ready"] is True

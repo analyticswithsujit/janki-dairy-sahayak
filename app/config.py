@@ -10,7 +10,15 @@ class Settings(BaseSettings):
     app_env: str = "dev"  # dev | production
     log_format: str = "json"   # json | text
     log_level: str = "INFO"
-    shop_timezone: str = "Asia/Kolkata"   # "today" is always the shop's date, whatever the server's clock zone
+    shop_timezone: str = "Asia/Kolkata"
+
+    # Rate limits (see app/security/ratelimit.py). Shared across workers via Postgres.
+    rate_limit_enabled: bool = True
+    rate_login_per_ip_per_min: int = 20
+    rate_login_failures_per_15min: int = 5
+    rate_turns_per_user_per_min: int = 30
+    rate_ask_per_user_per_min: int = 10
+    rate_voice_conn_per_user_per_min: int = 10   # "today" is always the shop's date, whatever the server's clock zone
     database_url: str = "postgresql://janki_app:janki_app_dev@localhost:5432/janki"
     database_owner_url: str = "postgresql://postgres:postgres@localhost:5432/janki"
     janki_app_db_password: str = "janki_app_dev"

@@ -21,6 +21,7 @@ from app.llm.client import LLM, get_llm
 from app.notify import get_notifier
 from app.notify.base import Notifier, session_text
 from app.security.auth import Principal, Role
+from app.security.ratelimit import hit, limits
 from app.voice.stt import STTEngine, get_stt
 from app.whatsapp.media import CloudMedia, MediaSource, SimMedia, decode_to_pcm16k
 
@@ -59,6 +60,8 @@ def find_or_register(conn: psycopg.Connection, phone: str, profile_name: str | N
         ((profile_name or "WhatsApp customer")[:80], phone)).fetchone()   # details are asked before the first order
 
 
+RATE_LIMITED_REPLY = "Bahut saare message aa gaye ji. Ek minute ruk kar phir likhiye, hum yahin hain. 🙏"
+
 REMINDER_REPLIES = {
     "confirmed": "Dhanyavaad ji! Order number {id} pakka. Aapka taaza maal samay par taiyaar rahega.",
     "cancelled": "Theek hai ji, order number {id} cancel kar diya. Phir kabhi seva ka mauka dijiye.",
@@ -73,6 +76,15 @@ def process_message(conn: psycopg.Connection, deps: WaDeps, m: dict, profile_nam
                          "on conflict (message_id) do nothing", (m["id"], phone, kind)).rowcount
     if not fresh:
         return None   # Meta retries webhooks; never process (or order) twice
+
+    # Before any work (voice notes cost a Whisper run; turns may call the LLM).
+    v = hit(limits()["turn"], f"wa:{phone}")
+    if not v.allowed:
+        conn.execute("update wa_inbound set reply = 'rate_limited' where message_id = %s", (m["id"],))
+        if v.count != limits()["turn"].limit + 1:
+            return None          # answer only the first message over the limit, then stay quiet
+        deps.notifier.send(session_text(phone, RATE_LIMITED_REPLY))
+        return RATE_LIMITED_REPLY
 
     heard_ms, t0 = None, time.perf_counter()
     if kind == "text":

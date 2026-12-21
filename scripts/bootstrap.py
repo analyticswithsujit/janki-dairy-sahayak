@@ -8,6 +8,7 @@ from datetime import date
 import psycopg
 
 from app.config import get_settings
+from app.timeutil import shop_today
 from scripts.load_calendar import load_calendar
 from scripts.migrate import migrate
 from scripts.seed_synthetic import seed
@@ -25,6 +26,6 @@ def bootstrap(reset: bool, today: date) -> None:
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--reset", action="store_true")
-    p.add_argument("--today", type=date.fromisoformat, default=date.today())
+    p.add_argument("--today", type=date.fromisoformat, default=shop_today())
     a = p.parse_args()
     bootstrap(a.reset, a.today)

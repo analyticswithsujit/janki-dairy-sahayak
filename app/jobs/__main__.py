@@ -11,6 +11,7 @@ from app.domain.noshow import run_due
 from app.forecast.prep import learn_lifts
 from app.llm.client import get_llm
 from app.notify import get_notifier
+from app.security.ratelimit import cleanup as cleanup_rate_limits
 from app.sheets.export import sync_now
 from app.timeutil import shop_today
 
@@ -24,6 +25,7 @@ def main() -> None:
             with transaction() as conn:
                 if cmd == "tick":
                     print("tick:", run_due(conn, get_notifier(), get_llm()))
+                    print("rate-limit windows dropped:", cleanup_rate_limits(conn))
                 else:
                     print("learned lifts:", learn_lifts(conn, shop_today()))
         if cmd in ("tick", "sheet"):

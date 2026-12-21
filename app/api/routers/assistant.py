@@ -7,14 +7,15 @@ from app.db import get_pool
 from app.domain.agent import handle_turn
 from app.llm import text_to_sql
 from app.llm.client import LLM
-from app.security.auth import Principal, current_principal
+from app.security.auth import Principal
+from app.security.ratelimit import per_user
 from app.sheets.export import request_sync
 
 router = APIRouter(tags=["assistant"])
 
 
 @router.post("/chat", response_model=ChatOut)
-def chat(body: ChatIn, p: Principal = Depends(current_principal), conn: psycopg.Connection = Depends(db),
+def chat(body: ChatIn, p: Principal = Depends(per_user("turn")), conn: psycopg.Connection = Depends(db),
          model: LLM = Depends(llm)) -> ChatOut:
     r = handle_turn(conn, model, p, body.text, language=body.language, channel="chat")
     if r.intent in ("order_confirmed", "cancel_order"):
@@ -23,7 +24,7 @@ def chat(body: ChatIn, p: Principal = Depends(current_principal), conn: psycopg.
 
 
 @router.post("/ask")
-def ask(body: AskIn, p: Principal = Depends(current_principal), conn: psycopg.Connection = Depends(db),
+def ask(body: AskIn, p: Principal = Depends(per_user("ask")), conn: psycopg.Connection = Depends(db),
         model: LLM = Depends(llm)) -> dict:
     """Raw text-to-SQL endpoint (returns the checked SQL and rows). Useful for evals and the dashboard."""
     with get_pool().connection() as c2:

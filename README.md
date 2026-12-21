@@ -112,6 +112,8 @@ Decision records: [docs/adr/](docs/adr/).
    See [ARCHITECTURE.md §3.10](docs/ARCHITECTURE.md).
 8. **Barge-in.** The reply is spoken from a background task while the socket keeps listening; when the
    customer starts talking, the audio stops at once (an order being written is never cut half way).
+9. **Rate limits in Postgres.** Login brute force and LLM cost spikes are capped per IP, per account
+   and per user, with counters every worker shares.
 
 ## Results
 
@@ -131,7 +133,7 @@ future: it makes LightGBM look 0.5 points better (20.4%) and calendar naive 1.1 
 why backtests read the `prior_lift` view.
 
 **Security red-team:** 33 attack queries × 3 roles, 100% blocked by the firewall; RLS holds with
-the firewall bypassed. **Tests:** 277 passing (unit, Postgres integration, RLS, WebSocket and barge-in, WhatsApp webhook, onboarding, Excel export, LLM retries, readiness).
+the firewall bypassed. **Tests:** 284 passing (unit, Postgres integration, RLS, WebSocket and barge-in, WhatsApp webhook, onboarding, Excel export, LLM retries, readiness, rate limits).
 
 **Text-to-SQL** ([evals/text2sql](evals/text2sql)): the offline pattern matcher scores 6/15 on
 execution accuracy and is the floor; run `make eval-sql` with `LLM_PROVIDER=openai_compat` and a
@@ -203,7 +205,7 @@ db/seed/calendar/ Patna festival and wedding calendar 2025-2027 (389 dated event
 scripts/          migrate, load calendar, synthetic data, bootstrap
 evals/            STT (WER, entity accuracy, latency) and text-to-SQL (execution accuracy)
 web/              PWA (no build step)
-tests/            unit, Postgres integration, RLS, red-team, WebSocket, WhatsApp, onboarding, Excel, ops (277 cases)
+tests/            unit, Postgres integration, RLS, red-team, WebSocket, WhatsApp, onboarding, Excel, ops, rate limits (284 cases)
 ```
 
 ## Data

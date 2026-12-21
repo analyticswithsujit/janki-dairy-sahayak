@@ -238,6 +238,13 @@ agrees. A container in UTC would otherwise flip the date at 05:30 IST.
 - JSON logs, one object per line, each with `request_id` (from `X-Request-ID` or generated, echoed in
   the response). Voice turns log `turn_id`, `stt_ms`, `agent_ms`, `first_audio_ms`, `tts_ms` and the
   outcome (`spoken`, `barge_in`, `interrupted_before_audio`); WhatsApp turns log `stt_ms`, `agent_ms`.
+- Rate limits (counters in Postgres, so all workers share them; `app/security/ratelimit.py`):
+  login 20/min per IP and 5 wrong passwords per 15 min per username (then even the right password
+  waits), 30 turns/min per user across chat, voice and WhatsApp (LLM cost), 10 text-to-SQL questions/min,
+  10 voice sockets/min. Answers 429 with `Retry-After`; voice gets an `error: rate_limited` event or
+  close code 4429; a WhatsApp flood gets one polite reply, then silence. Behind a proxy, run uvicorn
+  with `--proxy-headers --forwarded-allow-ips=<proxy>`; `X-Forwarded-For` is never trusted directly.
+- `/readyz` is an alias of `/health/ready`.
 - LLM calls retry timeouts, 429 and 5xx with jittered backoff inside one time budget, and log every
   failure, so a fall-back to rules is visible.
 

@@ -18,6 +18,7 @@ import bcrypt
 import psycopg
 
 from app.config import get_settings
+from app.timeutil import shop_today
 
 # sku, item, name_en, name_hi, aliases, unit, price (paise), stock, no_advance_max_qty, min, step, share
 PRODUCTS = [
@@ -301,7 +302,7 @@ def _poisson(rng: random.Random, lam: float) -> int:
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--start", type=date.fromisoformat, default=date(2025, 1, 1))
-    p.add_argument("--today", type=date.fromisoformat, default=date.today())
+    p.add_argument("--today", type=date.fromisoformat, default=shop_today())
     p.add_argument("--seed", type=int, default=42)
     args = p.parse_args()
     with psycopg.connect(get_settings().database_owner_url) as conn:
