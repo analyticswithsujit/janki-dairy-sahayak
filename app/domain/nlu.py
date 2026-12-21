@@ -28,10 +28,12 @@ NUMBER_WORDS = {
     "aadha": 0.5, "adha": 0.5, "आधा": 0.5, "half": 0.5, "dedh": 1.5, "डेढ़": 1.5, "dhai": 2.5, "dhaai": 2.5,
     "ढाई": 2.5, "to": 2, "तो": 2, "sawa": 1.25, "सवा": 1.25, "pav": 0.25, "paav": 0.25, "पाव": 0.25,
 }
-# Accept the de-aspirated, nukta-less spellings Whisper produces ("डेढ़" -> "डेड", "ढाई" -> "डाई").
-NUMBER_WORDS.update({fold(k).replace("\u093c", ""): v for k, v in list(NUMBER_WORDS.items())})
+# English numbers as Whisper writes them in Devanagari; like "तो", only quantities when a unit follows.
+NUMBER_WORDS.update({"वन": 1, "टू": 2, "थ्री": 3, "प्री": 3, "फोर": 4, "फाइव": 5, "सिक्स": 6, "टेन": 10})
+NUMBER_WORDS = {fold(k): v for k, v in NUMBER_WORDS.items()}   # all matching happens on folded text
 _NUM_ALT = "|".join(sorted((re.escape(w) for w in NUMBER_WORDS), key=len, reverse=True))
-UNIT_RE = r"(?P<unit>kilo|kilos|kg|kgs|kilogram|किलो|gram|grams|gm|gms|g|ग्राम|packet|packets|pkt|pack|पैकेट)?"
+UNIT_RE = (r"(?P<unit>kilo|kilos|kg|kgs|kilogram|किलो|केजी|के जी|gram|grams|gm|gms|g|ग्राम|packet|packets|pkt|pack|"
+           r"पैकेत|पकेत|पाकेत)?")   # Devanagari forms are folded (ट -> त)
 QTY_RE = re.compile(rf"(?<![\w.])(?P<num>\d+(?:\.\d+)?|{_NUM_ALT})(?!\w)\s*{UNIT_RE}(?!\w)")
 
 CONFIRM = {"haan", "ha", "haa", "han", "yes", "yeah", "ok", "okay", "pakka", "theek", "thik", "bilkul", "confirm",
@@ -43,6 +45,11 @@ QUESTION_WORDS = ("kitna", "kitne", "kitni", "how many", "how much", "total", "k
                   "sabse", "top", "pending", "कितना", "कितने", "कौन", "show", "dikhao", "batao", "बताओ")
 GREETINGS = ("namaste", "namaskar", "hello", "hi", "pranam", "नमस्ते", "प्रणाम")
 DELIVERY_WORDS = ("delivery", "ghar", "bhej", "bhejna", "bhijwa", "home", "घर", "भेज")
+CONFIRM, DENY = {fold(w) for w in CONFIRM}, {fold(w) for w in DENY}
+STATUS_WORDS, CANCEL_WORDS, QUESTION_WORDS, GREETINGS, DELIVERY_WORDS = (
+    tuple(fold(w) for w in ws) for ws in (STATUS_WORDS, CANCEL_WORDS, QUESTION_WORDS, GREETINGS, DELIVERY_WORDS))
+NOT_AN_ORDER = tuple(fold(w) for w in ("kitna", "kitne", "how many", "how much", "कितना", "sold", "bika"))
+STATUS_NOT = tuple(fold(w) for w in ("kitne", "how many", "कितने"))
 
 
 @dataclass
@@ -69,7 +76,8 @@ def _qty(num: str, unit: str | None) -> Decimal:
     return n
 
 
-MISHEARD = {"to", "तो"}  # Whisper's mishearing of "do"/"दो"; only a quantity when a unit follows
+# Words that are only a quantity when a unit follows: "तो"/"to" (misheard "दो"), English numbers in Devanagari.
+MISHEARD = {fold(w) for w in ("to", "तो", "वन", "टू", "थ्री", "प्री", "फोर", "फाइव", "सिक्स", "टेन")}
 
 
 def _strong(m: re.Match) -> bool:
@@ -81,15 +89,21 @@ def _valid(m: re.Match) -> bool:
     return m.group("num") not in MISHEARD or bool(m.group("unit"))
 
 
+_D2 = re.compile(fold(r"(?<!\w)(parson|parso|परसों|day after tomorrow)(?!\w)"))
+_D1 = re.compile(fold(r"(?<!\w)(kal|कल|tomorrow)(?!\w)"))
+_D0 = re.compile(fold(r"(?<!\w)(aaj|आज|today|abhi)(?!\w)"))
+_DN = re.compile(fold(r"(?<!\w)(\d{1,2})\s*(tarikh|tareekh|तारीख|date|th|st|nd|rd)(?!\w)"))
+
+
 def parse_date(text: str, today: date) -> date | None:
-    t = normalise(text).translate(_DEV)
-    if re.search(r"(?<!\w)(parson|parso|परसों|day after tomorrow)(?!\w)", t):
+    t = fold(normalise(text).translate(_DEV))
+    if _D2.search(t):
         return today + timedelta(days=2)
-    if re.search(r"(?<!\w)(kal|कल|tomorrow)(?!\w)", t):
+    if _D1.search(t):
         return today + timedelta(days=1)
-    if re.search(r"(?<!\w)(aaj|आज|today|abhi)(?!\w)", t):
+    if _D0.search(t):
         return today
-    m = re.search(r"(?<!\w)(\d{1,2})\s*(tarikh|tareekh|तारीख|date|th|st|nd|rd)(?!\w)", t)
+    m = _DN.search(t)
     if m:
         day = int(m.group(1))
         y, mo = today.year, today.month
@@ -103,27 +117,26 @@ def parse_date(text: str, today: date) -> date | None:
 
 
 def rule_parse(text: str, products: list[dict], today: date) -> Parsed:
-    t = normalise(text).translate(_DEV)
+    t = fold(normalise(text).translate(_DEV))   # one canonical, phonetically folded form
     words = set(t.split())
-    tf = fold(t)   # same offsets as t
     # Product mentions, longest alias first, non-overlapping
     taken: list[tuple[int, int, dict]] = []
     for alias, p in alias_index(products):
         if not alias:
             continue
-        for m in re.finditer(rf"(?<!\w){re.escape(alias)}(?!\w)", tf):
+        for m in re.finditer(rf"(?<!\w){re.escape(alias)}(?!\w)", t):
             if all(m.end() <= s or m.start() >= e for s, e, _ in taken):
                 taken.append((m.start(), m.end(), p))
     taken.sort(key=lambda x: x[0])
 
     order_id = None
-    m = re.search(r"(?:order|ऑर्डर)\s*(?:no|number|नंबर|#)?\s*(\d+)", t)
+    m = re.search(fold(r"(?:order|ऑर्डर)\s*(?:no|number|नंबर|#)?\s*(\d+)"), t)
     if m:
         order_id = int(m.group(1))
 
     if any(w in t for w in CANCEL_WORDS):
         return Parsed("cancel_order", order_id=order_id)
-    if taken and not any(q in t for q in ("kitna", "kitne", "how many", "how much", "कितना", "sold", "bika")):
+    if taken and not any(q in t for q in NOT_AN_ORDER):
         lines = []
         prev_end = 0
         for i, (s, e, p) in enumerate(taken):
@@ -148,7 +161,7 @@ def rule_parse(text: str, products: list[dict], today: date) -> Parsed:
         return Parsed("deny")
     if words & CONFIRM and len(words) <= 5:
         return Parsed("confirm")
-    if any(w in t for w in STATUS_WORDS) and not any(q in t for q in ("kitne", "how many", "कितने")):
+    if any(w in t for w in STATUS_WORDS) and not any(q in t for q in STATUS_NOT):
         return Parsed("order_status", order_id=order_id)
     if any(q in t for q in QUESTION_WORDS) or text.strip().endswith("?"):
         return Parsed("ask_data")

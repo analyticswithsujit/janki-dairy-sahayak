@@ -14,14 +14,18 @@ def normalise(text: str) -> str:
     return re.sub(r"\s+", " ", t).strip()
 
 
-# Whisper often drops Hindi aspiration ("घी" -> "गी", "भैंस" -> "बैंस"). Folding aspirated consonants to
-# their plain partners on both sides makes product matching robust to that. One code point maps to one,
-# so string offsets are unchanged.
-_ASPIRATION = str.maketrans("घधभखछझठढफथ", "गदबकचजटडपत")
+# Phonetic folding for Devanagari, learned from the STT eval: Whisper often drops aspiration ("घी" -> "गी"),
+# swaps retroflex and dental ("ढाई" -> "दाई"), sibilants ("शादी" -> "सादी"), vowel length ("चाहिए" -> "चाहीए")
+# and nasalisation ("पांच" -> "पाच"). Matching is done on this folded form on both sides.
+_FOLD_MAP = str.maketrans({
+    "घ": "ग", "ध": "द", "भ": "ब", "ख": "क", "छ": "च", "झ": "ज", "ठ": "त", "ढ": "द", "फ": "प", "थ": "त",
+    "ट": "त", "ड": "द", "ण": "न", "श": "स", "ष": "स", "ी": "ि", "ू": "ु",
+    "\u093c": None, "ं": None, "ँ": None,   # nukta, anusvara, candrabindu
+})
 
 
 def fold(text: str) -> str:
-    return text.translate(_ASPIRATION)
+    return text.translate(_FOLD_MAP)
 
 
 def load_products(conn: psycopg.Connection) -> list[dict]:

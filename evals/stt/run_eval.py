@@ -127,9 +127,18 @@ def main() -> None:
     p.add_argument("--compute-type", default="int8")
     p.add_argument("--language", default=None, help="force 'hi' or 'en'; default auto-detect")
     p.add_argument("--limit", type=int)
+    p.add_argument("--rescore", action="store_true",
+                   help="re-run only the NLU on saved transcripts (after an NLU change; no STT needed)")
     a = p.parse_args()
-    out = run(a.model, a.compute_type, a.language, a.limit)
     tag = f"{a.model}_{a.language or 'auto'}"
+    if a.rescore:
+        out = json.loads((HERE / "results" / f"stt_{tag}.json").read_text())
+        rows = {r["id"]: r for r in map(json.loads, (HERE / "dataset.jsonl").read_text("utf-8").splitlines())}
+        for r in out["results"]:
+            exp = {(s, Decimal(str(q)).normalize()) for s, q in rows[r["id"]]["expected"]}
+            r["entity_ok"] = (entities(r["hyp"]) == exp) if exp else None
+    else:
+        out = run(a.model, a.compute_type, a.language, a.limit)
     (HERE / "results" / f"stt_{tag}.json").write_text(json.dumps(out, ensure_ascii=False, indent=1, default=str))
     md = report(out)
     (HERE / "results" / f"stt_{tag}.md").write_text(md, encoding="utf-8")

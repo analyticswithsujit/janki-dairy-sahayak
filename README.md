@@ -95,16 +95,36 @@ The nightly job recovers the shop's real festival lift from sales: for Chhath Kh
 lift of 3.48 against a prior of 3.5.
 
 **Security red-team:** 33 attack queries × 3 roles, 100% blocked by the firewall; RLS holds with
-the firewall bypassed. **Tests:** 216 passing (unit, Postgres integration, RLS, WebSocket).
+the firewall bypassed. **Tests:** 220 passing (unit, Postgres integration, RLS, WebSocket).
 
 **Text-to-SQL** ([evals/text2sql](evals/text2sql)): the offline pattern matcher scores 6/15 on
 execution accuracy and is the floor; run `make eval-sql` with `LLM_PROVIDER=openai_compat` and a
 Qwen3 model for the real number.
 
-**Speech-to-text** ([evals/stt](evals/stt)): 30 Hindi, Hinglish and English order utterances, two
-voices each, clean and with shop noise at 20 and 10 dB SNR, streamed through the production VAD and
-STT path. Run `make eval-stt`; the report covers WER, CER, entity accuracy and p50/p95 latency by
-language and noise level. Synthetic speech is optimistic, so add your own recordings under
+**Speech-to-text** ([evals/stt](evals/stt), full report in
+[results/stt_small_auto.md](evals/stt/results/stt_small_auto.md)): 30 Hindi, Hinglish and English order
+utterances × 2 neural voices × clean / 20 dB / 10 dB shop noise = 180 files, streamed in 40 ms frames
+through the production VAD + STT path. faster-whisper `small`, int8, 4 shared CPU cores, language
+auto-detect:
+
+| language | WER (clean) | entity accuracy, clean | entity accuracy, 10 dB noise |
+|---|---|---|---|
+| English | 19.0% | 79% | 64% |
+| Hindi | 41.9% | 62% | 62% |
+| Hinglish | 53.5% | 50% | 38% |
+| **all** | **38.1%** | **63%** | **54%** |
+
+Final-transcript compute: p50 2.7 s, p95 3.3 s on CPU, so end of speech to transcript is about 3.7 s
+at p95, well above the 1.3 s budget.
+
+What the eval changed: the first run showed Whisper writing *"मुझे तो किलो गी चाही"* for
+*"मुझे दो किलो घी चाहिए"*. It drops aspiration (घ→ग), swaps retroflex and dental (ढाई→दाई) and
+writes English numbers in Devanagari (वन केजी). Phonetic folding in the NLU, scored again on the
+**same transcripts**, raised clean entity accuracy from 50% to 63% (Hindi 44%→62%, Hinglish 31%→50%).
+That is still far from good enough to skip confirmation, which is exactly why every order is read
+back before it is written. Next steps, in order of expected gain: a larger model (`large-v3-turbo`) on a GPU or
+`distil` for latency, forcing `language="hi"` for Hinglish, LLM slot extraction on the n-best list,
+and fine-tuning on real recordings. Synthetic speech is optimistic, so real recordings go under
 `evals/stt/audio/real/`.
 
 ## Quick start
@@ -147,7 +167,7 @@ db/seed/calendar/ Patna festival and wedding calendar 2025-2027 (389 dated event
 scripts/          migrate, load calendar, synthetic data, bootstrap
 evals/            STT (WER, entity accuracy, latency) and text-to-SQL (execution accuracy)
 web/              PWA (no build step)
-tests/            65 test functions, 216 cases
+tests/            unit, Postgres integration, RLS, red-team, WebSocket (220 cases)
 ```
 
 ## Data
