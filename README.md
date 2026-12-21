@@ -188,4 +188,4 @@ replaces with learned lifts.
 
 ## License
 
-MIT © 2026 Sujit
+MIT © 2026 Sujit Kumar

@@ -2,7 +2,7 @@
 name = "janki-dairy-sahayak"
 version = "0.1.0"
 description = "Voice-first ordering assistant for Janki Ghee Bhandar, Patna. Grandma's trusted taste, now just a voice away."
-authors = [{ name = "Sujit" }]
+authors = [{ name = "Sujit Kumar" }]
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"
