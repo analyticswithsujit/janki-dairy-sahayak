@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
+import ssl
 import subprocess
 from pathlib import Path
 
@@ -42,6 +44,14 @@ def mix(clean: np.ndarray, snr_db: float, rng: np.random.Generator) -> np.ndarra
     return np.clip(clean + noise, -1, 1).astype(np.float32)
 
 
+def _respect_ssl_cert_file() -> None:
+    """edge-tts pins certifi's CA bundle; honour SSL_CERT_FILE (corporate / proxy CAs) when it is set."""
+    cafile = os.environ.get("SSL_CERT_FILE")
+    if cafile:
+        import edge_tts.communicate as c
+        c.SSL_CTX = ssl.create_default_context(cafile=cafile)
+
+
 async def tts_to_wav(text: str, voice: str, wav: Path) -> None:
     import edge_tts
     mp3 = wav.with_suffix(".mp3")
@@ -52,6 +62,7 @@ async def tts_to_wav(text: str, voice: str, wav: Path) -> None:
 
 
 async def main() -> None:
+    _respect_ssl_cert_file()
     OUT.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(7)
     rows = [json.loads(line) for line in (HERE / "dataset.jsonl").read_text(encoding="utf-8").splitlines()]
