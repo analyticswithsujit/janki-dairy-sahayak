@@ -9,3 +9,4 @@ evals/stt/audio/
 evals/**/results/*.json
 !evals/**/results/.gitkeep
 *.egg-info/
+exports/

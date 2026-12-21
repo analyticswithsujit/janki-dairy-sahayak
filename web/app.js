@@ -149,6 +149,16 @@ $("#mic").addEventListener("click", async () => {
 });
 
 // ---------- shopkeeper ----------
+$("#excel-btn").addEventListener("click", async () => {
+  // A plain link cannot send the login token, so fetch the file and save it from a blob.
+  const r = await fetch("/shop/export.xlsx", { headers: { Authorization: `Bearer ${auth.access_token}` } });
+  if (!r.ok) return alert("Excel nahi ban paya");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(await r.blob());
+  a.download = `janki_orders_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
 async function loadShop() {
   const [alerts, settings] = await Promise.all([api("/shop/alerts"), api("/shop/settings")]);
   $("#alerts").replaceChildren(...(alerts.length ? alerts.map((a) => el("div", { className: "alert" },

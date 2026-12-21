@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api.routers import assistant, auth, forecast, orders, shop, voice
+from app.api.routers import assistant, auth, forecast, orders, shop, voice, wa_sim
 from app.config import get_settings
 from app.db import close_pool
 
@@ -25,7 +25,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="Janki Dairy Sahayak", version="0.1.0", lifespan=lifespan,
               description="Grandma's trusted taste, now just a voice away. "
                           "Voice ordering for Janki Ghee Bhandar, Patna.")
-for r in (auth.router, orders.router, assistant.router, shop.router, forecast.router, voice.router):
+for r in (auth.router, orders.router, assistant.router, shop.router, forecast.router, voice.router, wa_sim.router):
     app.include_router(r)
 
 
@@ -40,6 +40,10 @@ if WEB.exists():
     @app.get("/", include_in_schema=False)
     def index() -> FileResponse:
         return FileResponse(WEB / "index.html")
+
+    @app.get("/whatsapp-demo", include_in_schema=False)
+    def whatsapp_demo() -> FileResponse:
+        return FileResponse(WEB / "whatsapp.html")
 
     @app.get("/sw.js", include_in_schema=False)
     def sw() -> FileResponse:   # service worker must be served from the root scope

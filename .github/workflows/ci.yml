@@ -26,6 +26,7 @@ jobs:
           cache: pip
       - name: Install
         run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg   # WhatsApp voice-note decoding
           pip install -e ".[dev]"
           pip install onnxruntime soundfile
           pip install --no-deps silero-vad   # only the bundled ONNX model is used; no torch

@@ -87,6 +87,12 @@ Things to try as **customer1**, typed in the box:
 As **shopkeeper**, in "Poochhiye": `aaj kitne order pending hain?`, `pichhle hafte kitna maal bika?`,
 `kal ke order`. You see the SQL that ran and the rows.
 
+**WhatsApp:** open **http://localhost:8000/whatsapp-demo** to order like a WhatsApp customer, by text
+or voice note, and to fast-forward the reminder job. **Excel:** the file `exports\janki_orders.xlsx`
+updates by itself after every order; the shopkeeper dashboard also has an "Excel download" button.
+Details, and how to connect the real WhatsApp number: [WHATSAPP_AND_EXCEL.md](WHATSAPP_AND_EXCEL.md).
+Voice notes need **ffmpeg**: `winget install Gyan.FFmpeg`, then open a new PowerShell window.
+
 The API documentation with a "Try it out" button for every endpoint is at **http://localhost:8000/docs**.
 
 ## 6. Turn on the voice (optional)

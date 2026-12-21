@@ -189,6 +189,20 @@ so reminders are sent as template `order_reminder`. The free fallback is a **wa.
 opens WhatsApp on the shopkeeper's own phone with the message typed. Unofficial automation of a
 personal number was rejected because WhatsApp bans it.
 
+**Ordering on WhatsApp.** Meta calls our webhook `POST /webhooks/whatsapp` for every message. We
+check the `X-Hub-Signature-256` HMAC (so nobody can fake a message), answer 200 at once (Meta retries
+slow webhooks), and process it in the background. The message id goes into `wa_inbound` first, so a
+retry is never handled twice. A voice note is downloaded from Meta, turned into 16 kHz audio by
+ffmpeg and transcribed by Whisper; the reply starts with "🎙️ Suna: …" so the customer sees what we
+heard. Then the phone number finds the customer (a new number is registered), and the text goes to
+the **same agent** as the app. A "haan" with no order waiting is treated as the answer to a reminder.
+
+**Excel for the shopkeeper.** After any order change, a debounced job (one rebuild per 3 seconds,
+however many orders arrive) writes `exports/janki_orders.xlsx` with openpyxl: "Aaj aur Kal", "Sabhi
+Orders", "Customers", "Maal aur Rate". It is written to a temp file and swapped in, so Excel never
+opens a half-written file. It is one way, DB → sheet: the sheet is a view, not a second database.
+Full guide: [WHATSAPP_AND_EXCEL.md](WHATSAPP_AND_EXCEL.md).
+
 ### 2.8 Voice: what each piece costs
 On a 4-core CPU with Whisper *small*: about 2 s for a partial, 2.7 s for the final transcript. The
 design target was 0.9 s, which needs a GPU or a smaller/distilled model. The eval measured this
@@ -251,6 +265,13 @@ Each phase was one commit with its tests, which is how you would show it in a pu
 ---
 
 ## Part 4. Interview questions you should be ready for
+
+**"Why not let the shopkeeper edit orders in Google Sheets?"** Two-way sync means two sources of
+truth, conflicts, and no role checks: anyone with the sheet link could change a price. The sheet is
+a read-only view; edits go through the API, which checks roles and keeps an audit trail.
+
+**"What if Meta sends the same webhook twice?"** It does, on timeouts. The message id is the primary
+key of `wa_inbound`; the second insert finds it and stops.
 
 **Why not let the LLM write the order directly?**
 Money flows need determinism. The LLM extracts intent; typed tools validate and compute; the customer

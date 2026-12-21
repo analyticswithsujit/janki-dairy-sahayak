@@ -40,7 +40,8 @@ def _error(llm: LLM, code: str, intent: str) -> TurnResult:
 
 
 def handle_turn(conn: psycopg.Connection, llm: LLM, p: Principal, text: str, today: date | None = None,
-                language: str = "hinglish", nl2sql_conn: psycopg.Connection | None = None) -> TurnResult:
+                language: str = "hinglish", nl2sql_conn: psycopg.Connection | None = None,
+                channel: str = "voice") -> TurnResult:
     today = today or date.today()
     products = load_products(conn)
     parsed: Parsed = llm_parse(llm, text, products, today) or rule_parse(text, products, today)
@@ -54,7 +55,7 @@ def handle_turn(conn: psycopg.Connection, llm: LLM, p: Principal, text: str, tod
             conn.execute("update order_quotes set expires_at = now() where id = %s", (q["id"],))
             return _reply(intent, phrase(llm, "quote_discarded", {}, language))
         try:
-            o = order_tools.confirm_order(conn, p, str(q["id"]), channel="voice")
+            o = order_tools.confirm_order(conn, p, str(q["id"]), channel=channel)
         except OrderError as e:
             return _error(llm, e.code, intent)
         facts = {"id": o["id"], "due_date": o["due_date"].isoformat(),

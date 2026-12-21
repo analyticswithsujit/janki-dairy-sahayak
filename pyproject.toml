@@ -17,12 +17,14 @@ dependencies = [
   "sqlglot>=25",
   "httpx>=0.27",
   "python-multipart>=0.0.9",
+  "openpyxl>=3.1",
 ]
 
 [project.optional-dependencies]
 voice = ["faster-whisper>=1.0", "silero-vad>=5.1", "edge-tts>=6.1", "numpy>=1.26", "jiwer>=3.0"]
 forecast = ["pandas>=2.2", "numpy>=1.26", "lightgbm>=4.3", "scikit-learn>=1.4"]
 prophet = ["prophet>=1.1"]
+sheets = ["gspread>=6.0"]
 dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.5", "jiwer>=3.0", "pandas>=2.2", "numpy>=1.26", "lightgbm>=4.3", "scikit-learn>=1.4"]
 
 [build-system]
@@ -48,7 +50,7 @@ select = ["E", "F", "I", "B", "UP", "S"]
 ignore = ["S101", "S311", "S608", "B008"]  # B008: FastAPI's Depends() idiom
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["S105", "S106"]
+"tests/*" = ["S105", "S106", "S603", "S607"]
 "app/config.py" = ["S105"]   # dev-only defaults; production refuses to start with them (app/api/main.py)
 "app/api/schemas.py" = ["S105"]
 "evals/*" = ["S603", "S607"]  # fixed ffmpeg argv, no shell

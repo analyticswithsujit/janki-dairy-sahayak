@@ -29,6 +29,11 @@ class Settings(BaseSettings):
     whatsapp_verify_token: str = ""
     whatsapp_app_secret: str = ""
 
+    sheet_sync: bool = True
+    sheet_export_path: str = "exports/janki_orders.xlsx"
+    google_sheet_key: str = ""
+    google_credentials_file: str = ""
+
     whisper_model: str = "small"
     whisper_compute_type: str = "int8"
     tts_voice: str = "hi-IN-SwaraNeural"

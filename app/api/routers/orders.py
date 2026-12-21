@@ -8,6 +8,7 @@ from app.api.schemas import ConfirmIn, QuoteIn, StatusIn
 from app.domain import orders as tools
 from app.domain.orders import OrderError, RequestedLine
 from app.security.auth import Principal, Role, current_principal, require_roles
+from app.sheets.export import request_sync
 
 router = APIRouter(prefix="/orders", tags=["orders"])
 
@@ -26,7 +27,9 @@ def quote(body: QuoteIn, p: Principal = Depends(require_roles(Role.CUSTOMER, Rol
 def confirm(body: ConfirmIn, p: Principal = Depends(require_roles(Role.CUSTOMER, Role.SHOPKEEPER)),
             conn: psycopg.Connection = Depends(db)) -> dict:
     try:
-        return tools.confirm_order(conn, p, body.quote_id, body.channel)
+        out = tools.confirm_order(conn, p, body.quote_id, body.channel)
+        request_sync()
+        return out
     except OrderError as e:
         raise order_http_error(e) from e
 
@@ -49,7 +52,9 @@ def get(order_id: int, p: Principal = Depends(current_principal), conn: psycopg.
 def cancel(order_id: int, p: Principal = Depends(require_roles(Role.CUSTOMER, Role.SHOPKEEPER)),
            conn: psycopg.Connection = Depends(db)) -> dict:
     try:
-        return tools.cancel_order(conn, p, order_id)
+        out = tools.cancel_order(conn, p, order_id)
+        request_sync()
+        return out
     except OrderError as e:
         raise order_http_error(e) from e
 
@@ -58,6 +63,8 @@ def cancel(order_id: int, p: Principal = Depends(require_roles(Role.CUSTOMER, Ro
 def set_status(order_id: int, body: StatusIn, p: Principal = Depends(require_roles(Role.DELIVERY, Role.SHOPKEEPER)),
                conn: psycopg.Connection = Depends(db)) -> dict:
     try:
-        return tools.advance_status(conn, p, order_id, body.status)
+        out = tools.advance_status(conn, p, order_id, body.status)
+        request_sync()
+        return out
     except OrderError as e:
         raise order_http_error(e) from e

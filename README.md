@@ -29,6 +29,14 @@ Sahayak:  "Dhanyavaad ji! Order number 6634 pakka ho gaya, 21 Dec ke liye."
 Shopkeeper dashboard (call-to-confirm alerts with a warm call script, 14-day prep plan, Hinglish
 questions answered by firewalled text-to-SQL): [docs/screenshots/4-shopkeeper-dashboard.png](docs/screenshots/4-shopkeeper-dashboard.png)
 
+**Ordering on WhatsApp** (text or voice note) uses the same agent. Try it locally at
+`/whatsapp-demo`, and every order lands in an Excel file for the shopkeeper:
+**[docs/WHATSAPP_AND_EXCEL.md](docs/WHATSAPP_AND_EXCEL.md)**.
+
+| WhatsApp: text order and reminder | WhatsApp: voice note |
+|---|---|
+| ![](docs/screenshots/6-whatsapp-text-order.png) | ![](docs/screenshots/7-whatsapp-voice-note.png) |
+
 New here? Read **[docs/WALKTHROUGH.md](docs/WALKTHROUGH.md)** (one order followed through every part,
 plus interview Q&A). On Windows: **[docs/RUN_ON_WINDOWS.md](docs/RUN_ON_WINDOWS.md)**.
 
@@ -43,6 +51,8 @@ plus interview Q&A). On Windows: **[docs/RUN_ON_WINDOWS.md](docs/RUN_ON_WINDOWS.
 | **Roles** | Customer, shopkeeper, delivery boy, with JWT RBAC in the API and RLS in the database |
 | **No-show protection** | 5 kg no-advance threshold (a DB setting), trust score, 2 WhatsApp reminders, call-to-confirm alert with a warm call script, auto-release |
 | **Demand forecasting** | LightGBM vs seasonal-naive baselines with the Patna festival and *lagan* calendar; prep plan = forecast + booked orders + safety stock |
+| **WhatsApp ordering** | Meta Cloud API webhook (HMAC-checked, deduplicated by message id). Text and voice notes (ffmpeg + Whisper) go to the same agent; unknown numbers are registered; replies to reminders confirm the order |
+| **Shopkeeper's Excel** | Every order change rebuilds `exports/janki_orders.xlsx` (today and tomorrow, all orders, customers, rates); optional Google Sheet; one way only, so Excel can never change an order |
 | **Storefront** | Installable PWA with catalog, mic, order status, shopkeeper dashboard and delivery list |
 
 ## Architecture
@@ -107,7 +117,7 @@ The nightly job recovers the shop's real festival lift from sales: for Chhath Kh
 lift of 3.48 against a prior of 3.5.
 
 **Security red-team:** 33 attack queries × 3 roles, 100% blocked by the firewall; RLS holds with
-the firewall bypassed. **Tests:** 220 passing (unit, Postgres integration, RLS, WebSocket).
+the firewall bypassed. **Tests:** 234 passing (unit, Postgres integration, RLS, WebSocket, WhatsApp webhook, Excel export).
 
 **Text-to-SQL** ([evals/text2sql](evals/text2sql)): the offline pattern matcher scores 6/15 on
 execution accuracy and is the floor; run `make eval-sql` with `LLM_PROVIDER=openai_compat` and a
@@ -179,7 +189,7 @@ db/seed/calendar/ Patna festival and wedding calendar 2025-2027 (389 dated event
 scripts/          migrate, load calendar, synthetic data, bootstrap
 evals/            STT (WER, entity accuracy, latency) and text-to-SQL (execution accuracy)
 web/              PWA (no build step)
-tests/            unit, Postgres integration, RLS, red-team, WebSocket (220 cases)
+tests/            unit, Postgres integration, RLS, red-team, WebSocket, WhatsApp, Excel (234 cases)
 ```
 
 ## Data

@@ -8,6 +8,7 @@ from app.domain.agent import handle_turn
 from app.llm import text_to_sql
 from app.llm.client import LLM
 from app.security.auth import Principal, current_principal
+from app.sheets.export import request_sync
 
 router = APIRouter(tags=["assistant"])
 
@@ -15,7 +16,9 @@ router = APIRouter(tags=["assistant"])
 @router.post("/chat", response_model=ChatOut)
 def chat(body: ChatIn, p: Principal = Depends(current_principal), conn: psycopg.Connection = Depends(db),
          model: LLM = Depends(llm)) -> ChatOut:
-    r = handle_turn(conn, model, p, body.text, language=body.language)
+    r = handle_turn(conn, model, p, body.text, language=body.language, channel="chat")
+    if r.intent in ("order_confirmed", "cancel_order"):
+        request_sync()
     return ChatOut(intent=r.intent, reply=r.reply, reply_source=r.reply_source, grounded=r.grounded, data=r.data)
 
 

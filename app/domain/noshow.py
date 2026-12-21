@@ -123,8 +123,10 @@ def _mark(conn: psycopg.Connection, rid: int, status: str) -> None:
                  (status, status, rid))
 
 
-def handle_customer_reply(conn: psycopg.Connection, phone: str, text: str, today: date | None = None) -> str:
-    """WhatsApp reply HAAN/NAHI -> confirm or cancel the nearest open order awaiting confirmation."""
+def customer_reply(conn: psycopg.Connection, phone: str, text: str,
+                   today: date | None = None) -> tuple[str, int | None]:
+    """WhatsApp reply HAAN/NAHI -> confirm or cancel the nearest open order awaiting confirmation.
+    Returns (outcome, order_id) with outcome in confirmed | cancelled | unclear | no_open_order."""
     today = today or date.today()
     o = conn.execute(
         "select o.id from orders o join customers c on c.id = o.customer_id where c.phone = %s "
@@ -132,16 +134,20 @@ def handle_customer_reply(conn: psycopg.Connection, phone: str, text: str, today
         "and (o.is_bulk or o.is_event or o.advance_required_paise > 0) order by o.due_date, o.id limit 1",
         (phone, today)).fetchone()
     if o is None:
-        return "no_open_order"
+        return "no_open_order", None
     if YES.search(text):
         conn.execute("update orders set customer_confirmed_at = now(), status = 'confirmed', updated_at = now() "
                      "where id = %s", (o["id"],))
         conn.execute("update reminders set status='skipped' where order_id=%s and status='pending'", (o["id"],))
         conn.execute("update shop_alerts set resolved_at = now() where order_id=%s and resolved_at is null",
                      (o["id"],))
-        return "confirmed"
+        return "confirmed", o["id"]
     if NO.search(text):
         conn.execute("update orders set status = 'cancelled', updated_at = now() where id = %s", (o["id"],))
         conn.execute("update reminders set status='skipped' where order_id=%s and status='pending'", (o["id"],))
-        return "cancelled"
-    return "unclear"
+        return "cancelled", o["id"]
+    return "unclear", o["id"]
+
+
+def handle_customer_reply(conn: psycopg.Connection, phone: str, text: str, today: date | None = None) -> str:
+    return customer_reply(conn, phone, text, today)[0]

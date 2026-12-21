@@ -41,7 +41,8 @@ DB_AVAILABLE = _db_available()
 OWNER_URL = _url(ADMIN_URL, TEST_DB)
 APP_URL = _url(ADMIN_URL, TEST_DB, "janki_app", APP_PW)
 os.environ.update(DATABASE_URL=APP_URL, DATABASE_OWNER_URL=OWNER_URL, JANKI_APP_DB_PASSWORD=APP_PW,
-                  LLM_PROVIDER="rules", NOTIFIER="console", JWT_SECRET="test-secret-0123456789abcdef0123456789")
+                  LLM_PROVIDER="rules", NOTIFIER="console", SHEET_SYNC="false",
+                  JWT_SECRET="test-secret-0123456789abcdef0123456789")
 
 
 def pytest_collection_modifyitems(config, items):

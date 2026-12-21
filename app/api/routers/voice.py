@@ -21,6 +21,7 @@ from app.db import transaction
 from app.domain.agent import handle_turn
 from app.llm.client import LLM, get_llm
 from app.security.auth import Principal, decode_token
+from app.sheets.export import request_sync
 from app.voice.audio import pcm16_to_float
 from app.voice.session import VoiceSession
 from app.voice.stt import STTEngine, get_stt
@@ -46,6 +47,8 @@ def voice_deps() -> VoiceDeps:
 def _run_agent(llm: LLM, p: Principal, text: str, lang: str) -> dict:
     with transaction() as conn:
         r = handle_turn(conn, llm, p, text, language=lang)
+    if r.intent in ("order_confirmed", "cancel_order"):
+        request_sync()
     return {"type": "reply", "intent": r.intent, "text": r.reply, "source": r.reply_source,
             "grounded": r.grounded, "data": json.loads(json.dumps(r.data, default=str))}
 

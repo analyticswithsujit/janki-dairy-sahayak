@@ -9,10 +9,15 @@ from urllib.parse import quote
 @dataclass
 class Message:
     to_phone: str                 # E.164, e.g. +919812345678
-    template: str                 # approved WhatsApp template name, e.g. "order_reminder"
+    template: str | None          # approved template name, e.g. "order_reminder"; None = free-text session reply
     params: list[str]             # template body parameters, in order
     text: str                     # full rendered text (used for session messages, wa.me and logs)
     language: str = "hi"
+
+
+def session_text(to_phone: str, text: str) -> Message:
+    """A free-text reply, allowed by WhatsApp within 24 h of the customer's last message."""
+    return Message(to_phone, None, [], text)
 
 
 @dataclass

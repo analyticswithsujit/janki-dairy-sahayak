@@ -1,0 +1,124 @@
+"""Ordering over WhatsApp: the same agent as the app, reached through Meta's webhook.
+
+Text and voice notes are supported. A voice note is downloaded, decoded with ffmpeg, transcribed with
+the same faster-whisper engine as the live mic, and the reply starts with what was heard, so a
+misheard quantity is caught before the customer says "haan".
+"""
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable
+from dataclasses import dataclass
+from functools import lru_cache
+
+import psycopg
+
+from app.config import get_settings
+from app.domain.agent import _pending_quote, handle_turn
+from app.domain.noshow import NO, YES, customer_reply
+from app.llm.client import LLM, get_llm
+from app.notify import get_notifier
+from app.notify.base import Notifier, session_text
+from app.security.auth import Principal, Role
+from app.voice.stt import STTEngine, get_stt
+from app.whatsapp.media import CloudMedia, MediaSource, SimMedia, decode_to_pcm16k
+
+log = logging.getLogger(__name__)
+
+
+@dataclass
+class WaDeps:
+    notifier: Notifier
+    llm: LLM
+    stt: Callable[[], STTEngine]   # lazy: Whisper loads only when the first voice note arrives
+    media: MediaSource
+
+
+_SIM_MEDIA = SimMedia()
+
+
+@lru_cache
+def get_wa_deps() -> WaDeps:
+    s = get_settings()
+    media: MediaSource = CloudMedia(s.whatsapp_token, s.whatsapp_api_version) if s.whatsapp_token else _SIM_MEDIA
+    return WaDeps(get_notifier(), get_llm(), get_stt, media)
+
+
+def sim_media() -> SimMedia:
+    return _SIM_MEDIA
+
+
+def find_or_register(conn: psycopg.Connection, phone: str, profile_name: str | None) -> dict:
+    c = conn.execute("select id, name, language from customers where phone = %s", (phone,)).fetchone()
+    if c:
+        return c
+    return conn.execute(
+        "insert into customers (name, phone, segment, locality, language) values (%s, %s, 'home', 'WhatsApp', 'hinglish') "
+        "returning id, name, language", ((profile_name or "WhatsApp customer")[:80], phone)).fetchone()
+
+
+REMINDER_REPLIES = {
+    "confirmed": "Dhanyavaad ji! Order number {id} pakka. Aapka taaza maal samay par taiyaar rahega.",
+    "cancelled": "Theek hai ji, order number {id} cancel kar diya. Phir kabhi seva ka mauka dijiye.",
+}
+
+
+def process_message(conn: psycopg.Connection, deps: WaDeps, m: dict, profile_name: str | None = None) -> str | None:
+    """Handle one inbound WhatsApp message. Returns the reply sent, or None for a duplicate delivery."""
+    phone = "+" + str(m["from"]).lstrip("+")
+    kind = {"text": "text", "audio": "audio"}.get(m.get("type"), "other")
+    fresh = conn.execute("insert into wa_inbound (message_id, from_phone, kind) values (%s, %s, %s) "
+                         "on conflict (message_id) do nothing", (m["id"], phone, kind)).rowcount
+    if not fresh:
+        return None   # Meta retries webhooks; never process (or order) twice
+
+    heard_ms = None
+    if kind == "text":
+        body = m["text"]["body"][:500]
+    elif kind == "audio":
+        try:
+            audio = decode_to_pcm16k(deps.media.fetch(m["audio"]["id"]))
+            tr = deps.stt().transcribe(audio, partial=False)
+            body, heard_ms = tr.text.strip(), int(tr.compute_ms)
+        except Exception:   # a broken voice note must not break the webhook
+            log.exception("voice note failed")
+            body = ""
+    else:
+        body = ""
+
+    if not body:
+        reply = ("Maaf kijiye ji, yeh samajh nahi paaye. Text likhiye ya voice note mein boliye, "
+                 "jaise 'kal ke liye 2 kilo ghee'.")
+    else:
+        try:
+            with conn.transaction():   # savepoint: a rejected number must not abort the whole webhook
+                cust = find_or_register(conn, phone, profile_name)
+        except psycopg.errors.CheckViolation:
+            reply = "Maaf kijiye ji, abhi sirf Bharat ke WhatsApp numbers se order le paate hain."
+            cust = None
+        if cust is not None:
+            p = Principal(0, f"wa:{phone}", Role.CUSTOMER, customer_id=cust["id"])
+            reply = None
+            if _pending_quote(conn, cust["id"]) is None and (YES.search(body) or NO.search(body)):
+                outcome, oid = customer_reply(conn, phone, body)   # answer to a reminder
+                if outcome in REMINDER_REPLIES:
+                    reply = REMINDER_REPLIES[outcome].format(id=oid)
+            if reply is None:
+                reply = handle_turn(conn, deps.llm, p, body, language=cust["language"], channel="whatsapp").reply
+        if kind == "audio":
+            reply = f'🎙️ Suna: "{body}"\n\n{reply}'
+
+    deps.notifier.send(session_text(phone, reply))
+    conn.execute("update wa_inbound set body = %s, reply = %s, stt_ms = %s where message_id = %s",
+                 (body, reply, heard_ms, m["id"]))
+    return reply
+
+
+def iter_messages(payload: dict):
+    """Yield (message, profile_name) from a Meta webhook payload."""
+    for entry in payload.get("entry", []):
+        for change in entry.get("changes", []):
+            value = change.get("value", {})
+            names = {c.get("wa_id"): c.get("profile", {}).get("name") for c in value.get("contacts", [])}
+            for m in value.get("messages", []):
+                yield m, names.get(m.get("from"))

@@ -1,19 +1,21 @@
 """Shopkeeper dashboard: alerts, settings, and the WhatsApp webhook."""
 import hashlib
 import hmac
+import io
 import json
 
 import psycopg
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
 from psycopg.types.json import Jsonb
 
 from app.api.deps import db
 from app.api.schemas import SettingIn
 from app.config import get_settings
-from app.db import audit
+from app.db import audit, transaction
 from app.domain.catalog import load_products
-from app.domain.noshow import handle_customer_reply
 from app.security.auth import Principal, Role, require_roles
+from app.sheets.export import build_workbook, request_sync
+from app.whatsapp.inbound import get_wa_deps, iter_messages, process_message
 
 router = APIRouter(tags=["shop"])
 shop_only = require_roles(Role.SHOPKEEPER)
@@ -70,8 +72,9 @@ def wa_verify(mode: str = Query(alias="hub.mode"), token: str = Query(alias="hub
 
 
 @router.post("/webhooks/whatsapp")
-async def wa_inbound(request: Request, conn: psycopg.Connection = Depends(db)) -> dict:
-    """Customer replies HAAN / NAHI to a reminder. Signed by Meta with the app secret."""
+async def wa_inbound(request: Request, background: BackgroundTasks) -> dict:
+    """Inbound WhatsApp messages (orders, voice notes, HAAN/NAHI). Signed by Meta with the app secret.
+    Answers 200 at once and processes in the background, because Meta retries slow webhooks."""
     raw = await request.body()
     secret = get_settings().whatsapp_app_secret
     if secret:
@@ -79,11 +82,32 @@ async def wa_inbound(request: Request, conn: psycopg.Connection = Depends(db)) -
         good = "sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
         if not hmac.compare_digest(sig, good):
             raise HTTPException(401, "bad signature")
-    body = json.loads(raw or b"{}")
-    results = []
-    for entry in body.get("entry", []):
-        for change in entry.get("changes", []):
-            for m in change.get("value", {}).get("messages", []):
-                if m.get("type") == "text":
-                    results.append(handle_customer_reply(conn, "+" + m["from"].lstrip("+"), m["text"]["body"]))
-    return {"handled": results}
+    payload = json.loads(raw or b"{}")
+    n = 0
+    for m, name in iter_messages(payload):
+        background.add_task(_process_one, m, name)
+        n += 1
+    return {"queued": n}
+
+
+def _process_one(m: dict, name: str | None) -> None:
+    deps = getattr(_app_state, "wa_deps", None) or get_wa_deps()
+    with transaction() as conn:
+        process_message(conn, deps, m, name)
+    request_sync()
+
+
+class _AppState:
+    wa_deps = None
+
+
+_app_state = _AppState()   # tests and the simulator may swap the WhatsApp dependencies
+
+
+@router.get("/shop/export.xlsx")
+def export_xlsx(p: Principal = Depends(shop_only), conn: psycopg.Connection = Depends(db)) -> Response:
+    """Download the shopkeeper's workbook, freshly built from the database."""
+    buf = io.BytesIO()
+    build_workbook(conn).save(buf)
+    return Response(buf.getvalue(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": 'attachment; filename="janki_orders.xlsx"'})

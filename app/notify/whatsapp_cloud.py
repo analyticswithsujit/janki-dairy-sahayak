@@ -28,7 +28,7 @@ class WhatsAppCloudNotifier:
 
     def build_payload(self, msg: Message) -> dict:
         to = msg.to_phone.lstrip("+")
-        if not self.use_templates:
+        if not self.use_templates or msg.template is None:
             return {"messaging_product": "whatsapp", "to": to, "type": "text", "text": {"body": msg.text}}
         return {
             "messaging_product": "whatsapp", "to": to, "type": "template",
