@@ -7,6 +7,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
+    app_env: str = "dev"  # dev | production
     database_url: str = "postgresql://janki_app:janki_app_dev@localhost:5432/janki"
     database_owner_url: str = "postgresql://postgres:postgres@localhost:5432/janki"
     janki_app_db_password: str = "janki_app_dev"
@@ -25,6 +26,8 @@ class Settings(BaseSettings):
     whatsapp_token: str = ""
     whatsapp_phone_number_id: str = ""
     whatsapp_api_version: str = "v21.0"
+    whatsapp_verify_token: str = ""
+    whatsapp_app_secret: str = ""
 
     whisper_model: str = "small"
     whisper_compute_type: str = "int8"

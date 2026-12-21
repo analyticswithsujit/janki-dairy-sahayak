@@ -1,0 +1,109 @@
+"""The assistant's turn handler: utterance -> intent -> fixed tool -> grounded reply (ADR-0002)."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import date
+
+import psycopg
+
+from app.db import get_pool
+from app.domain import orders as order_tools
+from app.domain.catalog import load_products
+from app.domain.nlu import Parsed, llm_parse, rule_parse
+from app.domain.orders import OrderError, RequestedLine
+from app.llm import text_to_sql
+from app.llm.client import LLM
+from app.llm.writer import Reply, phrase
+from app.security.auth import Principal, Role
+
+
+@dataclass
+class TurnResult:
+    intent: str
+    reply: str
+    reply_source: str
+    grounded: bool
+    data: dict = field(default_factory=dict)
+
+
+def _pending_quote(conn: psycopg.Connection, customer_id: int) -> dict | None:
+    return conn.execute("select id from order_quotes where customer_id = %s and used_order_id is null "
+                        "and expires_at > now() order by created_at desc limit 1", (customer_id,)).fetchone()
+
+
+def _reply(intent: str, r: Reply, data: dict | None = None) -> TurnResult:
+    return TurnResult(intent, r.text, r.source, r.grounded, data or {})
+
+
+def _error(llm: LLM, code: str, intent: str) -> TurnResult:
+    return _reply(intent, phrase(llm, "error", {"code": code}), {"error": code})
+
+
+def handle_turn(conn: psycopg.Connection, llm: LLM, p: Principal, text: str, today: date | None = None,
+                language: str = "hinglish", nl2sql_conn: psycopg.Connection | None = None) -> TurnResult:
+    today = today or date.today()
+    products = load_products(conn)
+    parsed: Parsed = llm_parse(llm, text, products, today) or rule_parse(text, products, today)
+    intent = parsed.intent
+
+    if intent in ("confirm", "deny") and p.role is Role.CUSTOMER:
+        q = _pending_quote(conn, p.customer_id)
+        if q is None:
+            return _error(llm, "no_pending_quote", intent)
+        if intent == "deny":
+            conn.execute("update order_quotes set expires_at = now() where id = %s", (q["id"],))
+            return _reply(intent, phrase(llm, "quote_discarded", {}, language))
+        try:
+            o = order_tools.confirm_order(conn, p, str(q["id"]), channel="voice")
+        except OrderError as e:
+            return _error(llm, e.code, intent)
+        facts = {"id": o["id"], "due_date": o["due_date"].isoformat(),
+                 "advance_required_paise": o["advance_required_paise"], "total_paise": o["total_paise"]}
+        return _reply("order_confirmed", phrase(llm, "order_confirmed", facts, language), {"order": facts})
+
+    if intent == "place_order":
+        if p.role is not Role.CUSTOMER:
+            return _error(llm, "forbidden", intent)
+        try:
+            q = order_tools.quote_order(conn, p, [RequestedLine(ln.product, ln.qty) for ln in parsed.lines],
+                                        parsed.due_date or today, parsed.fulfilment or "pickup", today=today)
+        except OrderError as e:
+            return _error(llm, e.code, intent)
+        return _reply("quote_readback", phrase(llm, "quote_readback", q, language), {"quote": q})
+
+    if intent == "order_status":
+        rows = order_tools.list_orders(conn, p, limit=3)
+        facts = {"orders": [{"id": r["id"], "status": r["status"], "due_date": r["due_date"].isoformat(),
+                             "total_paise": r["total_paise"]} for r in rows]}
+        return _reply(intent, phrase(llm, "order_status", facts, language), facts)
+
+    if intent == "cancel_order":
+        oid = parsed.order_id
+        if oid is None and p.role is Role.CUSTOMER:
+            open_ = [r for r in order_tools.list_orders(conn, p, limit=10) if r["status"] in ("placed", "confirmed")]
+            oid = open_[0]["id"] if len(open_) == 1 else None
+        if oid is None:
+            return _error(llm, "not_found", intent)
+        try:
+            o = order_tools.cancel_order(conn, p, oid)
+        except OrderError as e:
+            return _error(llm, e.code, intent)
+        return _reply(intent, phrase(llm, "order_cancelled", {"id": o["id"]}, language))
+
+    if intent == "ask_data":
+        if nl2sql_conn is not None:
+            res = text_to_sql.answer(nl2sql_conn, conn, llm, p, text)
+        else:
+            with get_pool().connection() as c2:
+                res = text_to_sql.answer(c2, conn, llm, p, text)
+        if not res.ok:
+            code = "sql_blocked" if res.reason not in ("no_sql",) else "not_understood"
+            if code == "not_understood":
+                return _reply(intent, phrase(llm, "not_understood", {}), {"reason": res.reason})
+            return _error(llm, code, intent)
+        facts = {"rows": res.rows}
+        return _reply(intent, phrase(llm, "data_answer", facts, language), {"sql": res.sql, "rows": res.rows})
+
+    if intent == "smalltalk":
+        return _reply(intent, phrase(llm, "smalltalk", {}))
+    return _reply("unknown", phrase(llm, "not_understood", {}))

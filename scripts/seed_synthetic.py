@@ -242,7 +242,8 @@ def seed(conn: psycopg.Connection, start: date, today: date, rng_seed: int = 42)
             item = rng.choices(["ghee", "paneer", "butter", "makhan", "bread"], weights=[3, 4, 2, 2, 2])[0]
             sku = rng.choices([s for s, _ in by_item[item]], weights=[w for _, w in by_item[item]])[0]
             q = rng.choice([1, 2, 3]) if item == "bread" else rng.choice([0.5, 1, 1, 2, 3])
-            create_order(c, d, [(sku, float(q))], False, rng.choice(["delivery", "pickup"]), rng.choice(["voice", "chat", "whatsapp", "phone"]))
+            create_order(c, d, [(sku, float(q))], False, rng.choice(["delivery", "pickup"]),
+                         rng.choice(["voice", "chat", "whatsapp", "phone"]))
         # Restaurants: regular weekly paneer / butter, sometimes above 5 kg
         for c in restaurants:
             if d.weekday() in weekly_rest[c.id]:

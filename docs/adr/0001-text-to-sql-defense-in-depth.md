@@ -13,7 +13,8 @@ customer's orders, and no generated SQL may change data.
    denylisted functions blocked, `LIMIT` enforced. Parsing (not regex) means comments, casing and
    quoting tricks do not bypass it.
 3. **Database**: execution as `nl2sql_reader` (SELECT on `v_*` views only) in a `READ ONLY`
-   transaction with `statement_timeout`; RLS on base tables keyed on server-set `app.*` settings.
+   transaction with `statement_timeout`; RLS on base tables keyed on a per-transaction `nl2sql_context` row the reader cannot touch
+   (not on `set_config` GUCs, which any role can overwrite).
    Views are `security_invoker` so RLS applies to the caller.
 
 ## Consequences

@@ -90,10 +90,12 @@ the LLM and never with floats. Each product has a unit (`kg` or `packet`).
    injected or clamped.
 3. **Database layer: least-privilege role + Row Level Security.** Text-to-SQL runs as
    `nl2sql_reader`, which has `SELECT` on the curated `v_*` views only, inside a
-   `READ ONLY` transaction with `statement_timeout`. The caller's identity is passed with
-   `set_config('app.role', ...)` and `set_config('app.customer_id', ...)` *by the server*, and RLS
-   policies on the base tables filter rows. A customer who tricks the LLM into "show all orders"
-   still gets only their own rows, even if the firewall had a bug.
+   `READ ONLY` transaction with `statement_timeout`. The server writes the caller's identity into
+   `nl2sql_context`, keyed on the transaction id, *before* switching role; the reader can neither
+   read nor write that table, and the transaction is always rolled back. RLS policies on the base
+   tables filter rows by it. Session settings (`set_config`) are deliberately not used, because any
+   role can call `set_config` and impersonate the shopkeeper. A customer who tricks the LLM into
+   "show all orders" gets only their own rows, even if the firewall had a bug.
 
 Order writes never go through text-to-SQL. They go through fixed, typed tools (3.3).
 

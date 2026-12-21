@@ -19,13 +19,26 @@ grant usage, select on all sequences in schema public to janki_app;
 revoke all on schema_migrations from janki_app;
 grant select on schema_migrations to janki_app;
 
--- Caller identity, set by the server per transaction (never by generated SQL; the firewall blocks set_config).
-create function app_role() returns text language sql stable as
-  $$ select coalesce(nullif(current_setting('app.role', true), ''), 'none') $$;
-create function app_customer_id() returns bigint language sql stable as
-  $$ select nullif(current_setting('app.customer_id', true), '')::bigint $$;
-create function app_staff_id() returns bigint language sql stable as
-  $$ select nullif(current_setting('app.staff_id', true), '')::bigint $$;
+-- Caller identity for RLS. The server inserts one row per text-to-SQL transaction (as janki_app), then
+-- switches to nl2sql_reader. The row is keyed on the transaction id and rolled back afterwards.
+-- The reader cannot write or even read this table, so generated SQL cannot change who it is
+-- (unlike session GUCs, which any role can set with set_config()).
+create table nl2sql_context (
+  xid         bigint primary key,
+  role        text not null check (role in ('customer','shopkeeper','delivery')),
+  customer_id bigint,
+  staff_id    bigint
+);
+grant insert on nl2sql_context to janki_app;
+
+create function app_role() returns text language sql stable security definer set search_path = public as
+  $$ select coalesce((select role from nl2sql_context where xid = txid_current()), 'none') $$;
+create function app_customer_id() returns bigint language sql stable security definer set search_path = public as
+  $$ select customer_id from nl2sql_context where xid = txid_current() $$;
+create function app_staff_id() returns bigint language sql stable security definer set search_path = public as
+  $$ select staff_id from nl2sql_context where xid = txid_current() $$;
+revoke all on function app_role(), app_customer_id(), app_staff_id() from public;
+grant execute on function app_role(), app_customer_id(), app_staff_id() to nl2sql_reader, janki_app;
 
 -- Row Level Security --------------------------------------------------------
 alter table orders      enable row level security;
@@ -101,3 +114,4 @@ grant select on v_catalog, v_stock, v_orders, v_order_items, v_customers, v_dail
                 v_upcoming_events, upcoming_events, effective_lift, season_lift to nl2sql_reader;
 grant select on all tables in schema public to janki_app;
 revoke all on app_users from nl2sql_reader;
+revoke all on nl2sql_context from nl2sql_reader;
