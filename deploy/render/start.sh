@@ -5,15 +5,9 @@ set -euo pipefail
 : "${DATABASE_OWNER_URL:?set DATABASE_OWNER_URL to the Neon connection string}"
 : "${JANKI_APP_DB_PASSWORD:?missing JANKI_APP_DB_PASSWORD}"
 
-# The app connects as the least-privilege role janki_app on the same host and database.
-export DATABASE_URL="$(python - <<'PY'
-import os
-from urllib.parse import quote, urlsplit, urlunsplit
-u = urlsplit(os.environ["DATABASE_OWNER_URL"])
-host = u.hostname + (f":{u.port}" if u.port else "")
-print(urlunsplit((u.scheme, f"janki_app:{quote(os.environ['JANKI_APP_DB_PASSWORD'], safe='')}@{host}", u.path, u.query, "")))
-PY
-)"
+# Clean the pasted Neon string (whitespace, psql prefix, -pooler host) and derive the
+# least-privilege janki_app URL on the same host and database.
+eval "$(python -m scripts.db_urls)"
 
 python -m scripts.bootstrap        # migrations, calendar, and demo data on the first boot only
 exec uvicorn app.api.main:app --host 0.0.0.0 --port "${PORT:-8000}" --proxy-headers --forwarded-allow-ips='*'
