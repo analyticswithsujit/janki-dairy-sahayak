@@ -113,5 +113,8 @@ def parse_json(text: str | None) -> dict | None:
 def get_llm() -> LLM:
     s = get_settings()
     if s.llm_provider == "openai_compat":
-        return OpenAICompatLLM(s.llm_base_url, s.llm_model, s.llm_api_key, s.llm_timeout_s, s.llm_max_retries)
+        key = s.llm_api_key
+        if key in ("", "ollama") and s.llm_base_url.rstrip("/") == s.stt_base_url.rstrip("/") and s.stt_api_key:
+            key = s.stt_api_key   # one free Groq key serves both speech-to-text and the LLM
+        return OpenAICompatLLM(s.llm_base_url, s.llm_model, key, s.llm_timeout_s, s.llm_max_retries)
     return RulesLLM()

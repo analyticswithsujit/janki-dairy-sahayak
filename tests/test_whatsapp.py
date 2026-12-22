@@ -109,10 +109,52 @@ def test_haan_to_a_reminder_confirms_that_order(app_conn):
     p = Principal(0, "x", Role.CUSTOMER, customer_id=cid)
     q = quote_order(app_conn, p, [RequestedLine("paneer", Decimal(20))], shop_today() + timedelta(days=2))
     o = confirm_order(app_conn, p, q["quote_id"])
+    app_conn.execute("update reminders set status = 'sent', sent_at = now() where order_id = %s "
+                     "and kind = 'reminder_1'", (o["id"],))   # our last message asked about this order
     d, _ = deps()
     r = process_message(app_conn, d, text_msg("HAAN", "wamid.r1"))
     assert f"Order number {o['id']} pakka" in r
     assert app_conn.execute("select status from orders where id=%s", (o["id"],)).fetchone()["status"] == "confirmed"
+
+
+def _order_needing_confirmation(conn):
+    from app.domain.orders import RequestedLine, confirm_order, quote_order
+    from app.security.auth import Principal, Role
+    cid = known_customer(conn, segment="event")
+    p = Principal(0, "x", Role.CUSTOMER, customer_id=cid)
+    q = quote_order(conn, p, [RequestedLine("paneer", Decimal(20))], shop_today() + timedelta(days=2))
+    return cid, confirm_order(conn, p, q["quote_id"])["id"]
+
+
+def test_na_then_haan_never_touches_an_older_order(app_conn):
+    """Live bug: after "na" to a new read-back and "Aur kuch chahiye", a "haan" confirmed an old order."""
+    cid, old = _order_needing_confirmation(app_conn)
+    d, _ = deps()
+    process_message(app_conn, d, text_msg("kal 1 kilo ghee", "wamid.x1"))
+    assert "order nahi lagaya" in process_message(app_conn, d, text_msg("na", "wamid.x2"))
+    r = process_message(app_conn, d, text_msg("haan", "wamid.x3"))
+    assert "kya chahiye" in r and "pakka" not in r
+    assert app_conn.execute("select status, customer_confirmed_at from orders where id = %s", (old,)).fetchone() \
+        == {"status": "placed", "customer_confirmed_at": None}
+    assert app_conn.execute("select count(*) n from orders where customer_id = %s", (cid,)).fetchone()["n"] == 1
+
+
+def test_bare_na_does_not_cancel_an_order_nobody_asked_about(app_conn):
+    _, old = _order_needing_confirmation(app_conn)
+    d, _ = deps()
+    process_message(app_conn, d, text_msg("namaste", "wamid.y1"))
+    process_message(app_conn, d, text_msg("nahi", "wamid.y2"))
+    assert app_conn.execute("select status from orders where id = %s", (old,)).fetchone()["status"] == "placed"
+
+
+def test_reminder_answer_only_counts_before_the_customer_moves_on(app_conn):
+    _, old = _order_needing_confirmation(app_conn)
+    app_conn.execute("update reminders set status = 'sent', sent_at = now() - interval '1 hour' "
+                     "where order_id = %s and kind = 'reminder_1'", (old,))
+    d, _ = deps()
+    process_message(app_conn, d, text_msg("namaste", "wamid.z1"))     # chatted after the reminder
+    process_message(app_conn, d, text_msg("haan", "wamid.z2"))
+    assert app_conn.execute("select status from orders where id = %s", (old,)).fetchone()["status"] == "placed"
 
 
 def test_non_indian_number_is_refused_politely(app_conn):

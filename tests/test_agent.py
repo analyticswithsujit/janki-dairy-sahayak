@@ -54,3 +54,42 @@ def test_prompt_injected_sql_is_blocked_and_audited(app_conn):
 def test_unknown_product_gets_a_polite_error(app_conn):
     r = handle_turn(app_conn, RulesLLM(), CUST, "2 kilo pizza")
     assert "samajh" in r.reply or "nahi hai" in r.reply
+
+
+def test_ghar_par_bhejo_after_readback_switches_to_delivery(app_conn):
+    r = handle_turn(app_conn, RulesLLM(), CUST, "1 kilo ghee")
+    assert r.intent == "quote_readback" and r.data["quote"]["fulfilment"] == "pickup"
+    r2 = handle_turn(app_conn, RulesLLM(), CUST, "order ghar par deliver kare")
+    assert r2.intent == "quote_readback" and r2.grounded
+    q = r2.data["quote"]
+    assert q["fulfilment"] == "delivery" and [ln["sku"] for ln in q["lines"]] == ["GHEE-DESI"]
+    assert q["total_paise"] == r.data["quote"]["total_paise"]
+    r3 = handle_turn(app_conn, RulesLLM(), CUST, "theek hai")
+    assert r3.intent == "order_confirmed"
+    o = app_conn.execute("select fulfilment from orders where id = %s", (r3.data["order"]["id"],)).fetchone()
+    assert o["fulfilment"] == "delivery"
+
+
+def test_change_without_a_readback_asks_for_items(app_conn):
+    handle_turn(app_conn, RulesLLM(), CUST, "1 kilo ghee")
+    handle_turn(app_conn, RulesLLM(), CUST, "nahi")
+    assert handle_turn(app_conn, RulesLLM(), CUST, "ghar pe bhej dijiye").data == {"error": "no_pending_quote"}
+
+
+def test_haan_confirms_only_the_newest_readback(app_conn):
+    first = handle_turn(app_conn, RulesLLM(), CUST, "kal 1 kilo ghee").data["quote"]
+    second = handle_turn(app_conn, RulesLLM(), CUST, "parso 2 kilo paneer").data["quote"]
+    r = handle_turn(app_conn, RulesLLM(), CUST, "haan")
+    assert r.intent == "order_confirmed" and r.data["order"]["due_date"] == second["due_date"]
+    assert first["due_date"] != second["due_date"]
+    assert handle_turn(app_conn, RulesLLM(), CUST, "haan").data == {"error": "no_pending_quote"}
+
+
+def test_na_discards_every_open_readback(app_conn):
+    handle_turn(app_conn, RulesLLM(), CUST, "kal 1 kilo ghee")
+    app_conn.execute("insert into order_quotes (customer_id, payload) select customer_id, payload from order_quotes "
+                     "where customer_id = 2 order by created_at desc limit 1")   # a stale duplicate
+    handle_turn(app_conn, RulesLLM(), CUST, "na")
+    r = handle_turn(app_conn, RulesLLM(), CUST, "haan")
+    assert r.data == {"error": "no_pending_quote"} and "kya chahiye" in r.reply
+    assert handle_turn(app_conn, RulesLLM(), CUST, "nahi").reply.startswith("Theek hai ji")

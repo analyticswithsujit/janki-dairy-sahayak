@@ -116,7 +116,7 @@ ERRORS = {
     "out_of_stock": "Aaj itna stock nahi hai ji. Kal ke liye order kar dein?",
     "past_date": "Yeh tareekh beet chuki hai ji. Aaj ya aage ki tareekh boliye.",
     "quote_expired": "Order ki baat purani ho gayi ji, ek baar phir se boliye.",
-    "no_pending_quote": "Abhi koi order pakka karne ke liye nahi hai ji. Pehle item boliye.",
+    "no_pending_quote": "Ji boliye, kya chahiye? Jaise '1 kilo paneer' ya 'kal 2 kilo ghee ghar bhej dijiye'.",
     "forbidden": "Maaf kijiye ji, yeh aapke account se nahi ho sakta.",
     "not_found": "Yeh order nahi mila ji.",
     "not_cancellable": "Yeh order ab cancel nahi ho sakta ji.",

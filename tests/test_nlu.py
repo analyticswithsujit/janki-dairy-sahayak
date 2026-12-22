@@ -54,3 +54,11 @@ def test_date_and_delivery_slots():
 ])
 def test_intents(text, intent):
     assert rule_parse(text, CATALOG, TODAY).intent == intent
+
+
+def test_seeded_names_pair_naturally():
+    from scripts.seed_synthetic import natural_name
+    assert natural_name("Rekha", "Kumar") == "Rekha Devi"
+    assert natural_name("Ramesh", "Kumar") == "Ramesh Kumar"
+    assert natural_name("Imran", "Kaur").split()[1] in {"Ansari", "Khan", "Siddiqui", "Alam"}
+    assert natural_name("Harpreet", "Singh") == "Harpreet Kaur"

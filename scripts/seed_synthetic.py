@@ -51,6 +51,33 @@ FIRST = ["Ramesh", "Sunita", "Anil", "Kiran", "Rajesh", "Pooja", "Manoj", "Rekha
          "Imran", "Farzana", "Salman", "Nazia", "Harpreet", "Gurpreet", "Joseph", "Mary"]
 LAST = ["Kumar", "Singh", "Prasad", "Sinha", "Yadav", "Jha", "Mishra", "Sharma", "Gupta", "Choudhary",
         "Verma", "Pandey", "Thakur", "Ansari", "Khan", "Kaur", "Rai", "Srivastava"]
+# Surnames that go naturally with each first name. Bihar usage: women are often "Devi" or "Kumari";
+# Muslim, Sikh and Christian names keep their own surnames. A random LAST draw is mapped into the
+# matching group, so the random stream (and every number downstream) is unchanged.
+_HINDU_M = ["Kumar", "Singh", "Prasad", "Sinha", "Yadav", "Jha", "Mishra", "Sharma", "Gupta", "Choudhary",
+            "Verma", "Pandey", "Thakur", "Rai", "Srivastava"]
+_HINDU_F = ["Devi", "Kumari", "Sinha", "Singh", "Yadav", "Jha", "Mishra", "Sharma", "Gupta", "Verma", "Pandey",
+            "Srivastava"]
+SURNAMES = {
+    **{n: _HINDU_M for n in ["Ramesh", "Anil", "Rajesh", "Manoj", "Vinod", "Sanjay", "Ashok", "Dinesh", "Pankaj",
+                             "Rakesh", "Arvind", "Mukesh", "Santosh", "Alok", "Ranjit"]},
+    **{n: _HINDU_F for n in ["Sunita", "Kiran", "Pooja", "Rekha", "Anita", "Priya", "Neha", "Kavita", "Seema",
+                             "Mamta", "Nisha", "Shalini", "Ritu", "Geeta", "Usha"]},
+    "Imran": ["Ansari", "Khan", "Siddiqui", "Alam"], "Salman": ["Ansari", "Khan", "Siddiqui", "Alam"],
+    "Farzana": ["Khatoon", "Parveen", "Ansari", "Khan"], "Nazia": ["Khatoon", "Parveen", "Ansari", "Khan"],
+    "Harpreet": ["Kaur"], "Gurpreet": ["Singh"], "Joseph": ["Thomas", "Francis", "Masih"],
+    "Mary": ["Thomas", "Francis", "Masih"],
+}
+
+
+def natural_name(first: str, last: str) -> str:
+    """Pair a first name with a surname that fits it; keeps `last` when it already fits."""
+    group = SURNAMES.get(first)
+    if not group or last in group:
+        return f"{first} {last}"
+    return f"{first} {group[LAST.index(last) % len(group)] if last in LAST else group[0]}"
+
+
 LOCALITIES = ["Kankarbagh", "Boring Road", "Rajendra Nagar", "Patliputra Colony", "Bailey Road", "Danapur",
               "Kidwaipuri", "Ashok Rajpath", "Anisabad", "Bahadurpur", "Gardanibagh", "Patna City",
               "Kurji", "Fraser Road", "Saguna More"]
@@ -127,13 +154,13 @@ def seed(conn: psycopg.Connection, start: date, today: date, rng_seed: int = 42)
         custs.append(Cust(cid, segment, reliability))
 
     for _ in range(90):
-        add_customer(f"{rng.choice(FIRST)} {rng.choice(LAST)}", "home", rng.choice([0.99, 0.98, 0.97, 0.9, 0.75]))
+        add_customer(natural_name(rng.choice(FIRST), rng.choice(LAST)), "home", rng.choice([0.99, 0.98, 0.97, 0.9, 0.75]))
     for name in RESTAURANTS[:15]:
         add_customer(name, "restaurant", rng.choice([0.995, 0.99, 0.98, 0.93]))
     for name in RESTAURANTS[15:]:
         add_customer(name, "event", rng.choice([0.97, 0.92, 0.85]))
     for _ in range(25):  # families booking for a wedding or party
-        add_customer(f"{rng.choice(FIRST)} {rng.choice(LAST)} (family event)", "event", rng.choice([0.95, 0.9, 0.8]))
+        add_customer(f"{natural_name(rng.choice(FIRST), rng.choice(LAST))} (family event)", "event", rng.choice([0.95, 0.9, 0.8]))
 
     homes = [c for c in custs if c.segment == "home"]
     restaurants = [c for c in custs if c.segment == "restaurant"]
@@ -298,6 +325,31 @@ def _poisson(rng: random.Random, lam: float) -> int:
             return k
         k += 1
 
+
+
+FIX_NAMES_MARK = "data:demo_names_v2"
+
+
+def fix_demo_names(conn: psycopg.Connection) -> int:
+    """Once per database: re-pair seeded names made before natural_name() existed ("Rekha Kumar")."""
+    done = conn.execute("select 1 from schema_migrations where version = %s", (FIX_NAMES_MARK,)).fetchone()
+    if done:
+        return 0
+    changed = 0
+    for cid, name in conn.execute("select id, name from customers order by id").fetchall():
+        base, suffix = (name[:-len(" (family event)")], " (family event)") if name.endswith(" (family event)") \
+            else (name, "")
+        parts = base.split(" ")
+        if len(parts) != 2 or parts[0] not in SURNAMES or parts[1] not in LAST:
+            continue
+        new = natural_name(*parts) + suffix
+        if new != name:
+            conn.execute("update customers set name = %s where id = %s", (new, cid))
+            conn.execute("update app_users set display_name = %s where customer_id = %s", (new, cid))
+            changed += 1
+    conn.execute("insert into schema_migrations (version) values (%s)", (FIX_NAMES_MARK,))
+    conn.commit()
+    return changed
 
 def main() -> None:
     p = argparse.ArgumentParser()

@@ -123,6 +123,9 @@ def quote_order(conn: psycopg.Connection, p: Principal, lines: list[RequestedLin
         "trust_score": trust_score(cust["fulfilled_count"], cust["no_show_count"]),
         "no_advance_max_kg": str(ps.no_advance_max_kg), "advance_pct": str(ps.advance_pct),
     }
+    # Only the newest read-back can be accepted: a "haan" must never confirm an older quote.
+    conn.execute("update order_quotes set expires_at = now() where customer_id = %s and used_order_id is null "
+                 "and expires_at > now()", (cust["id"],))
     qid = conn.execute("insert into order_quotes (customer_id, payload) values (%s, %s) returning id",
                        (cust["id"], Jsonb(payload))).fetchone()["id"]
     audit(conn, p.username, p.role, "quote_order", {"quote_id": str(qid), "total_paise": total})

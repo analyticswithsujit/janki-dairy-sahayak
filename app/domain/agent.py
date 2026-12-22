@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from datetime import date
+from decimal import Decimal
 
 import psycopg
 
@@ -32,7 +33,7 @@ class TurnResult:
 
 
 def _pending_quote(conn: psycopg.Connection, customer_id: int) -> dict | None:
-    return conn.execute("select id from order_quotes where customer_id = %s and used_order_id is null "
+    return conn.execute("select id, payload from order_quotes where customer_id = %s and used_order_id is null "
                         "and expires_at > now() order by created_at desc limit 1", (customer_id,)).fetchone()
 
 
@@ -42,6 +43,19 @@ def _reply(intent: str, r: Reply, data: dict | None = None) -> TurnResult:
 
 def _error(llm: LLM, code: str, intent: str) -> TurnResult:
     return _reply(intent, phrase(llm, "error", {"code": code}), {"error": code})
+
+
+def _parse(llm: LLM, text: str, products: list[dict], today: date) -> Parsed:
+    """LLM first when one is configured; the tested rules decide when it fails, shrugs, or misses context."""
+    rules = rule_parse(text, products, today)
+    got = llm_parse(llm, text, products, today)
+    if got is None or got.intent == "unknown":
+        return rules
+    if got.intent == "place_order" and not got.lines:
+        # The LLM never sees the pending read-back, so "ghar par bhej do" can look like an empty order.
+        return rules if rules.intent != "unknown" else Parsed("modify_order", due_date=got.due_date,
+                                                              fulfilment=got.fulfilment, source="llm")
+    return got
 
 
 def handle_turn(conn: psycopg.Connection, llm: LLM, p: Principal, text: str, today: date | None = None,
@@ -64,15 +78,18 @@ def handle_turn(conn: psycopg.Connection, llm: LLM, p: Principal, text: str, tod
             r.reply = f"{st.reply}\n\n{r.reply}"
             return r
     products = load_products(conn)
-    parsed: Parsed = llm_parse(llm, text, products, today) or rule_parse(text, products, today)
+    parsed = _parse(llm, text, products, today)
     intent = parsed.intent
 
     if intent in ("confirm", "deny") and p.role is Role.CUSTOMER:
         q = _pending_quote(conn, p.customer_id)
+        if q is None and intent == "deny":
+            return TurnResult(intent, "Theek hai ji. Jab kuch chahiye, bas boliye.", "template", True)
         if q is None:
             return _error(llm, "no_pending_quote", intent)
         if intent == "deny":
-            conn.execute("update order_quotes set expires_at = now() where id = %s", (q["id"],))
+            conn.execute("update order_quotes set expires_at = now() where customer_id = %s "
+                         "and used_order_id is null and expires_at > now()", (p.customer_id,))
             return _reply(intent, phrase(llm, "quote_discarded", {}, language))
         try:
             o = order_tools.confirm_order(conn, p, str(q["id"]), channel=channel)
@@ -81,6 +98,22 @@ def handle_turn(conn: psycopg.Connection, llm: LLM, p: Principal, text: str, tod
         facts = {"id": o["id"], "due_date": o["due_date"].isoformat(),
                  "advance_required_paise": o["advance_required_paise"], "total_paise": o["total_paise"]}
         return _reply("order_confirmed", phrase(llm, "order_confirmed", facts, language), {"order": facts})
+
+    if intent == "modify_order" and p.role is Role.CUSTOMER:
+        # "ghar par bhej dijiye" / "parso chahiye" right after a read-back: same items, new day or fulfilment.
+        q = _pending_quote(conn, p.customer_id)
+        if q is None:
+            return _error(llm, "no_pending_quote", intent)
+        old = q["payload"]
+        try:
+            nq = order_tools.quote_order(
+                conn, p, [RequestedLine(ln["sku"], Decimal(ln["qty"])) for ln in old["lines"]],
+                parsed.due_date or date.fromisoformat(old["due_date"]), parsed.fulfilment or old["fulfilment"],
+                today=today)
+        except OrderError as e:
+            return _error(llm, e.code, intent)
+        conn.execute("update order_quotes set expires_at = now() where id = %s", (q["id"],))
+        return _reply("quote_readback", phrase(llm, "quote_readback", nq, language), {"quote": nq})
 
     if intent == "place_order":
         if p.role is not Role.CUSTOMER:

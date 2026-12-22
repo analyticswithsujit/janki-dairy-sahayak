@@ -124,16 +124,36 @@ def _mark(conn: psycopg.Connection, rid: int, status: str) -> None:
                  (status, status, rid))
 
 
+def awaiting_reminder_reply(conn: psycopg.Connection, phone: str, current_message_id: str) -> int | None:
+    """The order a bare HAAN/NAHI answers, or None.
+
+    Only when our most recent message to this number was a reminder about that order: a reminder
+    sent after the customer's previous message. Otherwise "haan" answers the chat ("Aur kuch
+    chahiye?"), never an older order the customer is not looking at.
+    """
+    r = conn.execute(
+        "select r.order_id from reminders r join orders o on o.id = r.order_id "
+        "join customers c on c.id = o.customer_id "
+        "where c.phone = %s and r.kind in ('reminder_1','reminder_2') and r.status = 'sent' "
+        "and o.status in ('placed','confirmed') and o.customer_confirmed_at is null "
+        "and r.sent_at > coalesce((select max(w.received_at) from wa_inbound w "
+        "                          where w.from_phone = %s and w.message_id <> %s), '-infinity') "
+        "order by r.sent_at desc limit 1", (phone, phone, current_message_id)).fetchone()
+    return r["order_id"] if r else None
+
+
 def customer_reply(conn: psycopg.Connection, phone: str, text: str,
-                   today: date | None = None) -> tuple[str, int | None]:
-    """WhatsApp reply HAAN/NAHI -> confirm or cancel the nearest open order awaiting confirmation.
+                   today: date | None = None, order_id: int | None = None) -> tuple[str, int | None]:
+    """WhatsApp reply HAAN/NAHI -> confirm or cancel an open order awaiting confirmation: `order_id`
+    when given (the order the last reminder asked about), else the nearest one.
     Returns (outcome, order_id) with outcome in confirmed | cancelled | unclear | no_open_order."""
     today = today or shop_today()
     o = conn.execute(
         "select o.id from orders o join customers c on c.id = o.customer_id where c.phone = %s "
         "and o.status in ('placed','confirmed') and o.customer_confirmed_at is null and o.due_date >= %s "
-        "and (o.is_bulk or o.is_event or o.advance_required_paise > 0) order by o.due_date, o.id limit 1",
-        (phone, today)).fetchone()
+        "and (o.is_bulk or o.is_event or o.advance_required_paise > 0) and (%s::bigint is null or o.id = %s) "
+        "order by o.due_date, o.id limit 1",
+        (phone, today, order_id, order_id)).fetchone()
     if o is None:
         return "no_open_order", None
     if YES.search(text):

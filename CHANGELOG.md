@@ -2,6 +2,22 @@
 
 All notable changes. Dates are IST.
 
+## [Unreleased] - fixes from testing the live demo
+
+### Fixed
+- "na" then "haan" could confirm an older read-back: a new quote now retires earlier ones, "na"
+  retires all of them, and a bare "haan" with nothing open asks what the customer wants.
+- A bare HAAN/NAHI on WhatsApp counts as a reminder answer only when our last message to that
+  number was the reminder, and then only for that order; it never cancels an order nobody asked about.
+- Follow-ups without a product ("order ghar par deliver kare", "khud le jaunga", "parso chahiye")
+  change the pending read-back instead of "samajh nahi aaya"; 35 everyday phrasings are now tested.
+- Seeded names pair naturally (no more "Rekha Kumar"); existing demo databases are fixed once on boot.
+- Render: pasted connection strings are cleaned; image 10.4 GB to 1.3 GB; libgomp1 for LightGBM.
+
+### Added
+- Hosted speech-to-text (`STT_PROVIDER=openai_compat`, e.g. Groq) for small hosts; Render + Neon deploy.
+- Optional hosted LLM reuses the Groq STT key; the tested rules still decide when it is unsure.
+
 ## [0.3.0] - 2026-12-21: production hardening
 
 ### Added

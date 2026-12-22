@@ -128,3 +128,49 @@ def test_correctable_codes():
     assert text_to_sql.correctable(psycopg.errors.DivisionByZero())
     assert not text_to_sql.correctable(psycopg.errors.InsufficientPrivilege())
     assert not text_to_sql.correctable(psycopg.errors.QueryCanceled())
+
+
+def test_llm_reuses_the_groq_stt_key(monkeypatch):
+    from app.config import get_settings
+    from app.llm import client
+    monkeypatch.setenv("LLM_PROVIDER", "openai_compat")
+    monkeypatch.setenv("LLM_BASE_URL", "https://api.groq.com/openai/v1")
+    monkeypatch.setenv("STT_API_KEY", "gsk_shared")
+    get_settings.cache_clear()
+    clear = getattr(client.get_llm, "cache_clear", lambda: None)
+    clear()
+    try:
+        assert client.get_llm().api_key == "gsk_shared"
+        monkeypatch.setenv("LLM_API_KEY", "own_key")
+        get_settings.cache_clear()
+        clear()
+        assert client.get_llm().api_key == "own_key"
+    finally:
+        monkeypatch.undo()
+        get_settings.cache_clear()
+        clear()
+
+
+class _JsonLLM:
+    name = "fake"
+
+    def __init__(self, reply):
+        self.reply = reply
+
+    def chat(self, system, user, json_mode=False, temperature=0.2):
+        return self.reply
+
+
+def test_parse_falls_back_to_rules_when_llm_shrugs_or_lacks_context():
+    from datetime import date
+
+    from app.domain.agent import _parse
+    from tests.test_nlu import CATALOG
+    today = date(2026, 12, 22)
+    shrug = _JsonLLM('{"intent": "unknown", "lines": []}')
+    assert _parse(shrug, "ghar pe bhej dijiye", CATALOG, today).intent == "modify_order"
+    empty_order = _JsonLLM('{"intent": "place_order", "lines": [], "fulfilment": "delivery"}')
+    p = _parse(empty_order, "order ghar par deliver kare", CATALOG, today)
+    assert (p.intent, p.fulfilment) == ("modify_order", "delivery")
+    good = _JsonLLM('{"intent": "place_order", "lines": [{"product": "ghee", "qty": 2, "unit": "kg"}]}')
+    assert _parse(good, "do kilo ghee", CATALOG, today).source == "llm"

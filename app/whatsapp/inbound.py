@@ -16,7 +16,7 @@ import psycopg
 
 from app.config import get_settings
 from app.domain.agent import _pending_quote, handle_turn
-from app.domain.noshow import NO, YES, customer_reply
+from app.domain.noshow import NO, YES, awaiting_reminder_reply, customer_reply
 from app.llm.client import LLM, get_llm
 from app.notify import get_notifier
 from app.notify.base import Notifier, session_text
@@ -113,8 +113,10 @@ def process_message(conn: psycopg.Connection, deps: WaDeps, m: dict, profile_nam
         if cust is not None:
             p = Principal(0, f"wa:{phone}", Role.CUSTOMER, customer_id=cust["id"])
             reply = None
-            if _pending_quote(conn, cust["id"]) is None and (YES.search(body) or NO.search(body)):
-                outcome, oid = customer_reply(conn, phone, body)   # answer to a reminder
+            asked = awaiting_reminder_reply(conn, phone, m["id"])
+            if (asked is not None and _pending_quote(conn, cust["id"]) is None
+                    and (YES.search(body) or NO.search(body))):
+                outcome, oid = customer_reply(conn, phone, body, order_id=asked)   # answer to that reminder
                 if outcome in REMINDER_REPLIES:
                     reply = REMINDER_REPLIES[outcome].format(id=oid)
             if reply is None:
