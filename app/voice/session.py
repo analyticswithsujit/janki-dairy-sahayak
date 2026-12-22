@@ -54,7 +54,7 @@ class VoiceSession:
                     "audio_ms": round(tr.audio_ms), "stt_ms": round(tr.compute_ms),
                     "final_latency_ms": round((self.clock() - end_at) * 1000),
                     "rtf": round(tr.compute_ms / max(tr.audio_ms, 1), 3), "avg_logprob": tr.avg_logprob}))
-        if self.segmenter.in_speech:
+        if self.segmenter.in_speech and getattr(self.stt, "supports_partials", True):
             utt = self.segmenter.current_utterance()
             grown = (len(utt) - self._last_partial_len) * 1000 / SAMPLE_RATE
             if len(utt) * 1000 / SAMPLE_RATE >= self.min_partial_ms and grown >= self.partial_every_ms:
