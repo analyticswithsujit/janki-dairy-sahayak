@@ -184,12 +184,17 @@ and fine-tuning on real recordings. Synthetic speech is optimistic, so real reco
 
 ## Live demo
 
-**https://suzi24-janki-dairy-sahayak.hf.space** (Hugging Face Spaces, free CPU tier). Log in as
+**https://janki-dairy-sahayak.onrender.com** (Render free web service + Neon free Postgres). Log in as
 `customer1` / `customer@demo`, `shopkeeper` / `janki@demo` or `delivery1` / `delivery@demo`; the
-WhatsApp simulator is at `/whatsapp-demo`. The demo runs app and Postgres in one container
-(`deploy/hf-space/`), so data resets to fresh synthetic data on every restart, and a free Space sleeps
-after a long idle period (the first visit then takes about a minute). Every change merged to `main`
-that passes CI is deployed automatically (`deploy` job in `.github/workflows/ci.yml`).
+WhatsApp simulator is at `/whatsapp-demo`. Setup is one Blueprint (`render.yaml`); `deploy/render/start.sh`
+derives the least-privilege `janki_app` connection from the owner URL, runs migrations, and seeds
+synthetic data on first boot. Render redeploys `main` only after CI passes.
+
+Free-tier trade-offs, chosen on purpose: the service sleeps after 15 idle minutes (first visit then
+takes about a minute), and speech-to-text runs on a hosted Whisper (`whisper-large-v3-turbo` through
+Groq's OpenAI-compatible API, `STT_PROVIDER=openai_compat`) because in-process Whisper plus the app
+peaks near 550 MB, over the 512 MB plan. Local faster-whisper stays the default everywhere else, and
+the hosted path skips live partials so each utterance costs one request.
 
 ## Quick start
 

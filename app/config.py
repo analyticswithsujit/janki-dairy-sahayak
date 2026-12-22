@@ -46,6 +46,13 @@ class Settings(BaseSettings):
     google_sheet_key: str = ""
     google_credentials_file: str = ""
 
+    # STT: "local" runs faster-whisper in-process; "openai_compat" calls any OpenAI-compatible
+    # /audio/transcriptions endpoint (e.g. Groq's free whisper-large-v3-turbo) for small hosts.
+    stt_provider: str = "local"
+    stt_base_url: str = "https://api.groq.com/openai/v1"
+    stt_api_key: str = ""
+    stt_model: str = "whisper-large-v3-turbo"
+    stt_timeout_s: float = 20.0
     whisper_model: str = "small"
     whisper_compute_type: str = "int8"
     preload_stt: bool = False   # load Whisper at startup (deployments), not on the first voice note

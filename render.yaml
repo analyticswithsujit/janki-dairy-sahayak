@@ -1,0 +1,35 @@
+# Render Blueprint: Render → New → Blueprint → pick this repo. Free plan.
+# The database is Neon (free Postgres); paste its connection string when Render asks for DATABASE_OWNER_URL.
+services:
+  - type: web
+    name: janki-dairy-sahayak
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerCommand: bash deploy/render/start.sh
+    healthCheckPath: /health/live
+    autoDeployTrigger: checksPass      # deploy main only after GitHub CI is green
+    envVars:
+      - key: DATABASE_OWNER_URL
+        sync: false                    # asked for at setup; never stored in the repo
+      - key: JANKI_APP_DB_PASSWORD
+        generateValue: true
+      - key: JWT_SECRET
+        generateValue: true
+      - key: APP_ENV
+        value: demo                    # keeps the WhatsApp simulator page on
+      - key: STT_PROVIDER
+        value: openai_compat           # local Whisper + app peaks ~550 MB, over the free plan's 512 MB
+      - key: STT_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: STT_MODEL
+        value: whisper-large-v3-turbo
+      - key: STT_API_KEY
+        sync: false                    # free Groq key, asked for at setup
+      - key: SHEET_EXPORT_PATH
+        value: /tmp/exports/janki_orders.xlsx
+      - key: LOG_FORMAT
+        value: json
+      - key: NOTIFIER
+        value: console                 # switch to whatsapp_cloud once the Meta keys are added

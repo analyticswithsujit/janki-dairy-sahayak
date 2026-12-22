@@ -106,8 +106,8 @@ You need: a Facebook account, and a way for Meta to reach your PC (a free tunnel
    WHATSAPP_APP_SECRET=<App settings → Basic → App secret>
    ```
 5. **Using the live demo?** Skip the tunnel: your public URL is
-   `https://suzi24-janki-dairy-sahayak.hf.space`, and the four values go into the Space's
-   **Settings → Variables and secrets** as secrets instead of `.env`.
+   `https://janki-dairy-sahayak.onrender.com`, and the values go into the Render service's
+   **Environment** page instead of `.env` (then **Save, rebuild and deploy**).
    Running on your PC instead? Start the app, then open a free tunnel in a second window:
    `cloudflared tunnel --url http://localhost:8000` (install: `winget install Cloudflare.cloudflared`).
    It prints a `https://….trycloudflare.com` address.

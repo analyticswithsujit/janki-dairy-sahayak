@@ -7,6 +7,7 @@ RUN pip install --no-cache-dir -e ".[voice,forecast]" onnxruntime && pip install
 COPY scripts ./scripts
 COPY db ./db
 COPY web ./web
+COPY deploy ./deploy
 ENV APP_ENV=production HF_HOME=/tmp/hf
 EXPOSE 8000
 USER nobody
