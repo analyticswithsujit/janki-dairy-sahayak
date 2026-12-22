@@ -41,7 +41,20 @@ def test_bulk_order_requires_advance_and_schedules_reminders(client, new_custome
     assert kinds == {"reminder_1", "reminder_2", "call_alert", "auto_release"}
 
 
-def test_trusted_regular_gets_bulk_advance_waived(client, customer_h, owner_conn):
+@pytest.fixture
+def trusted_customer1(owner_conn):
+    """Pin customer1's history: the synthetic seed depends on today's date, so its counts drift day to day."""
+    cid = owner_conn.execute("select customer_id from app_users where username = 'customer1'").fetchone()["customer_id"]
+    before = owner_conn.execute("select fulfilled_count, no_show_count from customers where id = %s", (cid,)).fetchone()
+    owner_conn.execute("update customers set fulfilled_count = 30, no_show_count = 0 where id = %s", (cid,))
+    owner_conn.commit()
+    yield
+    owner_conn.execute("update customers set fulfilled_count = %s, no_show_count = %s where id = %s",
+                       (before["fulfilled_count"], before["no_show_count"], cid))
+    owner_conn.commit()
+
+
+def test_trusted_regular_gets_bulk_advance_waived(client, customer_h, trusted_customer1):
     q = client.post("/orders/quote", headers=customer_h, json={
         "lines": [{"product": "PANEER-FRESH", "qty": 8}], "due_date": NEXT_WEEK}).json()
     assert q["is_bulk"] and q["trust_score"] >= 0.9
