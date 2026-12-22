@@ -37,13 +37,22 @@ class FakeLLM:
         return self.out
 
 
+STATUS = {"orders": [{"id": 12, "status": "placed", "due_date": "2026-12-20", "total_paise": 198000}]}
+
+
 def test_phrase_falls_back_to_template_when_llm_invents_numbers():
-    r = phrase(FakeLLM("Ji, total ₹1,500 hai"), "quote_readback", FACTS)
+    r = phrase(FakeLLM("Ji, order 12 ka total ₹1,500 hai"), "order_status", STATUS)
     assert r.source == "template" and not r.grounded and r.rejected_numbers == ["1500"]
-    assert "₹1,980" in r.text
+    assert "1,980" in r.text
 
 
 def test_phrase_accepts_grounded_llm_rewrite():
-    r = phrase(FakeLLM("Ramesh ji, 2 kg desi ghee aur 1 kg paneer, kul ₹1,980. 20 Dec ko pickup. Pakka?"),
-               "quote_readback", FACTS)
+    r = phrase(FakeLLM("Ji, aapka order 12 (₹1,980) 20 Dec ke liye placed hai."), "order_status", STATUS)
     assert r.source == "llm" and r.grounded
+
+
+def test_readback_and_confirmation_never_go_through_the_llm():
+    llm = FakeLLM("Ramesh ji, ghee aur paneer, theek hai?")    # grounded, but drops the total
+    assert phrase(llm, "quote_readback", FACTS).source == "template"
+    assert phrase(llm, "order_confirmed", {"id": 5, "due_date": "2026-12-20", "total_paise": 198000,
+                                          "advance_required_paise": 0}).source == "template"

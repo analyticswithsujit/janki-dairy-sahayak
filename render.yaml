@@ -27,6 +27,19 @@ services:
         value: whisper-large-v3-turbo
       - key: STT_API_KEY
         sync: false                    # free Groq key, asked for at setup
+      # Language model for what the rules don't understand. Same free Groq key (no new secret):
+      # every number still comes from the database, and the rules answer if Groq is slow or down.
+      # Set LLM_PROVIDER to "rules" to switch it off.
+      - key: LLM_PROVIDER
+        value: openai_compat
+      - key: LLM_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: LLM_MODEL
+        value: llama-3.3-70b-versatile
+      - key: LLM_TIMEOUT_S
+        value: "6"                     # whole budget per call, retries included
+      - key: LLM_MAX_RETRIES
+        value: "1"
       - key: SHEET_EXPORT_PATH
         value: /tmp/exports/janki_orders.xlsx
       - key: LOG_FORMAT

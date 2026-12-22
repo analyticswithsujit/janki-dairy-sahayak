@@ -173,4 +173,6 @@ def test_parse_falls_back_to_rules_when_llm_shrugs_or_lacks_context():
     p = _parse(empty_order, "order ghar par deliver kare", CATALOG, today)
     assert (p.intent, p.fulfilment) == ("modify_order", "delivery")
     good = _JsonLLM('{"intent": "place_order", "lines": [{"product": "ghee", "qty": 2, "unit": "kg"}]}')
-    assert _parse(good, "do kilo ghee", CATALOG, today).source == "llm"
+    assert _parse(good, "do kilo ghee", CATALOG, today).source == "rules"       # rules understood it
+    p = _parse(good, "woh peela wala do kilo dena", CATALOG, today)              # rules did not
+    assert p.source == "llm" and p.intent == "place_order"
