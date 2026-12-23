@@ -14,6 +14,9 @@ All notable changes. Dates are IST.
 - Seeded names pair naturally (no more "Rekha Kumar"); existing demo databases are fixed once on boot.
 - Render: pasted connection strings are cleaned; image 10.4 GB to 1.3 GB; libgomp1 for LightGBM.
 
+- Groq retired `llama-3.3-70b-versatile` (404 on every call, so the demo silently ran on rules):
+  now `openai/gpt-oss-120b` with low reasoning effort; HTTP errors log the provider's error code.
+
 ### Added
 - Hosted speech-to-text (`STT_PROVIDER=openai_compat`, e.g. Groq) for small hosts; Render + Neon deploy.
 - Hosted LLM on the live demo (Groq free tier, reuses the STT key) for phrasings the rules don't

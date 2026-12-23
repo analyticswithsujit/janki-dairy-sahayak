@@ -58,6 +58,8 @@ class OpenAICompatLLM:
                 "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
         if json_mode:
             body["response_format"] = {"type": "json_object"}
+        if self.model.startswith("openai/gpt-oss"):
+            body["reasoning_effort"] = "low"   # short extraction and rewording: keep latency down
         self.stats["calls"] += 1
         deadline = time.monotonic() + self.timeout_s
         for attempt in range(self.max_retries + 1):
@@ -78,13 +80,18 @@ class OpenAICompatLLM:
                     return re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
             except (httpx.TimeoutException, httpx.TransportError) as e:
                 kind = type(e).__name__
-            except httpx.HTTPStatusError:
+            except httpx.HTTPStatusError as e:
                 kind = "http_error"           # 400/401/404...: retrying will not help
+                try:                          # e.g. "model_not_found", "model_decommissioned"; never secrets
+                    err = e.response.json().get("error", {})
+                    kind = f"http_error:{err.get('code') or err.get('type') or ''}".rstrip(":")
+                except (ValueError, AttributeError):
+                    pass
             except (KeyError, IndexError, ValueError):
                 kind = "bad_response"         # not an OpenAI-shaped reply
             log.warning("llm call failed", extra={"llm_model": self.model, "kind": kind, "status": status,
                                                   "attempt": attempt + 1})
-            if kind in ("http_error", "bad_response") or attempt == self.max_retries:
+            if kind.startswith("http_error") or kind == "bad_response" or attempt == self.max_retries:
                 break
             backoff = min(float(retry_after) if retry_after and retry_after.isdigit() else 0.5 * 2 ** attempt, 4.0)
             backoff *= random.uniform(0.8, 1.2)  # noqa: S311 - jitter, not security

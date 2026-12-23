@@ -176,3 +176,26 @@ def test_parse_falls_back_to_rules_when_llm_shrugs_or_lacks_context():
     assert _parse(good, "do kilo ghee", CATALOG, today).source == "rules"       # rules understood it
     p = _parse(good, "woh peela wala do kilo dena", CATALOG, today)              # rules did not
     assert p.source == "llm" and p.intent == "place_order"
+
+
+def test_retired_model_404_is_logged_with_its_code_and_not_retried(monkeypatch, caplog):
+    """Live: Groq retired llama-3.3-70b-versatile; every call was a bare 404 in the logs."""
+    calls = scripted(monkeypatch, [httpx.Response(404, json={"error": {"code": "model_not_found"}})])
+    c, slept = llm()
+    with caplog.at_level(logging.WARNING, logger="app.llm.client"):
+        assert c.chat("s", "u") is None
+    assert len(calls) == 1 and slept == []
+    assert any(getattr(r, "kind", "") == "http_error:model_not_found" for r in caplog.records)
+
+
+def test_gpt_oss_asks_for_low_reasoning_effort(monkeypatch):
+    seen = {}
+
+    def fake_post(url, **kw):
+        seen.update(kw["json"])
+        r = ok('{"intent": "confirm"}')
+        r.request = httpx.Request("POST", url)
+        return r
+    monkeypatch.setattr(httpx, "post", fake_post)
+    OpenAICompatLLM("http://llm", "openai/gpt-oss-120b").chat("s", "u", json_mode=True)
+    assert seen["reasoning_effort"] == "low" and seen["response_format"] == {"type": "json_object"}
