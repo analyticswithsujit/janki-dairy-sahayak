@@ -211,7 +211,9 @@ Today is {today}. Return JSON only:
 'kal' means tomorrow. 'aadha' = 0.5, 'dedh' = 1.5, 'dhai' = 2.5, 'pav' = 0.25 kg.
 modify_order = no product named, only a new day or pickup/delivery for the order just read back
 ("ghar par bhej dijiye", "parso chahiye"). confirm = accepting it ("haan", "theek hai", "kar do").
-Keep product names as the customer said them; never add prices or totals."""
+For "product", write the exact name from the product list that the customer means, also when they use
+another word for it ("cottage cheese" -> Fresh paneer, "white butter" -> White makhan (fresh));
+if nothing in the list matches, write what they said. Never add prices or totals."""
 
 
 def llm_parse(llm: LLM, text: str, products: list[dict], today: date) -> Parsed | None:
