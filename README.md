@@ -196,7 +196,7 @@ Groq's OpenAI-compatible API, `STT_PROVIDER=openai_compat`) because in-process W
 peaks near 550 MB, over the 512 MB plan. Local faster-whisper stays the default everywhere else, and
 the hosted path skips live partials so each utterance costs one request.
 
-The live demo also turns on a hosted LLM (`llama-3.3-70b-versatile` on Groq's free tier, same key)
+The live demo also turns on a hosted LLM (`openai/gpt-oss-120b` on Groq's free tier, same key)
 for the long tail of Hindi and Hinglish the rules don't cover. The tested rule parser still goes
 first; the LLM only sees what the rules call unknown, read-backs and confirmations always use the
 checked template, and any other LLM reply with a number not in the database facts is replaced by
