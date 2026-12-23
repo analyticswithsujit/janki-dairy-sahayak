@@ -11,7 +11,7 @@ from app.config import get_settings
 from app.timeutil import shop_today
 from scripts.load_calendar import load_calendar
 from scripts.migrate import migrate
-from scripts.seed_synthetic import seed
+from scripts.seed_synthetic import fix_demo_names, seed
 
 
 def bootstrap(reset: bool, today: date) -> None:
@@ -21,6 +21,7 @@ def bootstrap(reset: bool, today: date) -> None:
         print("calendar:", load_calendar(conn))
         if conn.execute("select count(*) from products").fetchone()[0] == 0:
             print("synthetic:", seed(conn, date(2025, 1, 1), today))
+        print("demo names re-paired:", fix_demo_names(conn))
 
 
 if __name__ == "__main__":

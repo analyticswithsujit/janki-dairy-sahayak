@@ -39,16 +39,29 @@ QTY_RE = re.compile(rf"(?<![\w.])(?P<num>\d+(?:\.\d+)?|{_NUM_ALT})(?!\w)\s*{UNIT
 CONFIRM = {"haan", "ha", "haa", "han", "yes", "yeah", "ok", "okay", "pakka", "theek", "thik", "bilkul", "confirm",
            "हाँ", "हां", "हा", "जी", "ठीक", "पक्का"}
 DENY = {"nahi", "nahin", "na", "no", "mat", "नहीं", "नही", "ना"}
-STATUS_WORDS = ("status", "kahan", "kab aayega", "mera order", "my order", "orders", "मेरा ऑर्डर", "ऑर्डर कहाँ")
+STATUS_WORDS = ("status", "kahan", "kab aayega", "kab tak", "kab milega", "kab aaega", "aaya nahi", "mera order",
+                "my order", "orders", "मेरा ऑर्डर", "ऑर्डर कहाँ", "कब आएगा", "कब तक", "कब मिलेगा")
 CANCEL_WORDS = ("cancel", "radd", "रद्द", "कैंसिल")
 QUESTION_WORDS = ("kitna", "kitne", "kitni", "how many", "how much", "total", "kaun", "kaunse", "list", "which",
                   "sabse", "top", "pending", "कितना", "कितने", "कौन", "show", "dikhao", "batao", "बताओ")
 GREETINGS = ("namaste", "namaskar", "hello", "hi", "pranam", "नमस्ते", "प्रणाम")
-DELIVERY_WORDS = ("delivery", "deliver", "ghar", "bhej", "bhejna", "bhijwa", "home", "pahuncha", "my place",
-                  "mere yahan", "mere pate", "घर", "भेज", "पहुंचा", "पहुँचा")
+DELIVERY_WORDS = ("delivery", "deliver", "ghar", "bhej", "bhijwa", "home", "pahuncha", "pahucha", "my place",
+                  "mere yahan", "mere pate", "घर", "भेज", "भिजवा", "पहुंचा", "पहुँचा", "पहुचा", "डिलीवर", "डिलिवर")
+# Customer collects it: "khud le jaunga", "dukan se le lenge", "aakar le jayenge".
+PICKUP_WORDS = ("pickup", "pick up", "khud", "le jaunga", "le jayenge", "le jaenge", "le lunga", "le lenge", "le jaungi",
+                "aakar", "aa kar", "akar le", "dukan se", "dukaan se", "shop se", "collect",
+                "खुद", "ले जाऊंगा", "ले जाऊँगा", "ले जाएंगे", "ले लेंगे", "ले लूंगा", "आकर", "आ कर", "दुकान से", "पिकअप")
+# Short replies that accept the read-back. Matched as phrases, only when no product is named.
+CONFIRM_PHRASES = ("theek hai", "thik hai", "sahi hai", "kar do", "kardo", "kar dijiye", "kar dijie", "kar dena",
+                   "chalega", "done", "go ahead", "order kar", "place kar", "ठीक है", "सही है", "कर दो", "कर दीजिए",
+                   "चलेगा")
+DENY_PHRASES = ("rehne do", "rahne do", "rehne dijiye", "rahne dijiye", "mat karo", "mat kijiye", "nahi chahiye",
+                "रहने दो", "रहने दीजिए", "मत करो", "नहीं चाहिए")
 CONFIRM, DENY = {fold(w) for w in CONFIRM}, {fold(w) for w in DENY}
-STATUS_WORDS, CANCEL_WORDS, QUESTION_WORDS, GREETINGS, DELIVERY_WORDS = (
-    tuple(fold(w) for w in ws) for ws in (STATUS_WORDS, CANCEL_WORDS, QUESTION_WORDS, GREETINGS, DELIVERY_WORDS))
+(STATUS_WORDS, CANCEL_WORDS, QUESTION_WORDS, GREETINGS, DELIVERY_WORDS, PICKUP_WORDS, CONFIRM_PHRASES,
+ DENY_PHRASES) = (tuple(fold(w) for w in ws) for ws in (
+    STATUS_WORDS, CANCEL_WORDS, QUESTION_WORDS, GREETINGS, DELIVERY_WORDS, PICKUP_WORDS, CONFIRM_PHRASES,
+    DENY_PHRASES))
 NOT_AN_ORDER = tuple(fold(w) for w in ("kitna", "kitne", "how many", "how much", "कितना", "sold", "bika"))
 STATUS_NOT = tuple(fold(w) for w in ("kitne", "how many", "कितने"))
 
@@ -61,7 +74,8 @@ class ParsedLine:
 
 @dataclass
 class Parsed:
-    # place_order | confirm | deny | order_status | cancel_order | ask_data | smalltalk | unknown
+    # place_order | modify_order | confirm | deny | order_status | cancel_order | ask_data | smalltalk | unknown
+    # modify_order: no product named, only a new date and/or pickup-delivery choice for the pending read-back
     intent: str
     lines: list[ParsedLine] = field(default_factory=list)
     due_date: date | None = None
@@ -117,6 +131,19 @@ def parse_date(text: str, today: date) -> date | None:
     return None
 
 
+def _has(t: str, phrases: tuple[str, ...]) -> bool:
+    return any(re.search(rf"(?<!\w){re.escape(w)}", t) for w in phrases)
+
+
+def fulfilment_of(t: str) -> str | None:
+    """'delivery', 'pickup' or None from folded text. Pickup wins when both appear ("ghar nahi, khud le jaunga")."""
+    if _has(t, PICKUP_WORDS):
+        return "pickup"
+    if _has(t, DELIVERY_WORDS):
+        return "delivery"
+    return None
+
+
 def rule_parse(text: str, products: list[dict], today: date) -> Parsed:
     t = fold(normalise(text).translate(_DEV))   # one canonical, phonetically folded form
     words = set(t.split())
@@ -156,15 +183,20 @@ def rule_parse(text: str, products: list[dict], today: date) -> Parsed:
             qty = _qty(mm.group("num"), mm.group("unit")) if mm else Decimal(1)
             lines.append(ParsedLine(p["sku"], qty))
             prev_end = e + (after.end() if (after and not before) else 0)
-        return Parsed("place_order", lines, parse_date(t, today) or today,
-                      "delivery" if any(w in t for w in DELIVERY_WORDS) else "pickup")
-    if words & DENY and len(words) <= 4:
+        return Parsed("place_order", lines, parse_date(t, today) or today, fulfilment_of(t))
+    status = any(w in t for w in STATUS_WORDS) and not any(q in t for q in STATUS_NOT)
+    deny = bool(words & DENY) and len(words) <= 4 or _has(t, DENY_PHRASES)
+    ful, due = fulfilment_of(t), parse_date(t, today)
+    question = any(q in t for q in QUESTION_WORDS) or text.strip().endswith("?")
+    if not status and not question and (ful or (due and not deny)) and len(words) <= 12:
+        return Parsed("modify_order", due_date=due, fulfilment=ful)
+    if deny:
         return Parsed("deny")
-    if words & CONFIRM and len(words) <= 5:
+    if (words & CONFIRM and len(words) <= 5) or (_has(t, CONFIRM_PHRASES) and len(words) <= 6):
         return Parsed("confirm")
-    if any(w in t for w in STATUS_WORDS) and not any(q in t for q in STATUS_NOT):
+    if status:
         return Parsed("order_status", order_id=order_id)
-    if any(q in t for q in QUESTION_WORDS) or text.strip().endswith("?"):
+    if question:
         return Parsed("ask_data")
     if words & set(GREETINGS):
         return Parsed("smalltalk")
@@ -173,18 +205,21 @@ def rule_parse(text: str, products: list[dict], today: date) -> Parsed:
 
 LLM_NLU_PROMPT = """You extract a dairy-shop customer's intent. Products: {products}.
 Today is {today}. Return JSON only:
-{{"intent": "place_order|confirm|deny|order_status|cancel_order|ask_data|smalltalk|unknown",
+{{"intent": "place_order|modify_order|confirm|deny|order_status|cancel_order|ask_data|smalltalk|unknown",
   "lines": [{{"product": "<product name as spoken>", "qty": <number>, "unit": "kg|g|packet"}}],
   "due_date": "YYYY-MM-DD or null", "fulfilment": "pickup|delivery|null", "order_id": <int or null>}}
-'kal' means tomorrow. 'aadha' = 0.5, 'dedh' = 1.5, 'dhai' = 2.5, 'pav' = 0.25 kg."""
+'kal' means tomorrow. 'aadha' = 0.5, 'dedh' = 1.5, 'dhai' = 2.5, 'pav' = 0.25 kg.
+modify_order = no product named, only a new day or pickup/delivery for the order just read back
+("ghar par bhej dijiye", "parso chahiye"). confirm = accepting it ("haan", "theek hai", "kar do").
+Keep product names as the customer said them; never add prices or totals."""
 
 
 def llm_parse(llm: LLM, text: str, products: list[dict], today: date) -> Parsed | None:
     names = ", ".join(sorted({p["name_en"] for p in products}))
     data = parse_json(llm.chat(LLM_NLU_PROMPT.format(products=names, today=today.isoformat()), text,
                                json_mode=True, temperature=0.0))
-    if not data or data.get("intent") not in {"place_order", "confirm", "deny", "order_status", "cancel_order",
-                                                "ask_data", "smalltalk", "unknown"}:
+    if not data or data.get("intent") not in {"place_order", "modify_order", "confirm", "deny", "order_status",
+                                                "cancel_order", "ask_data", "smalltalk", "unknown"}:
         return None
     try:
         lines = []
@@ -197,5 +232,5 @@ def llm_parse(llm: LLM, text: str, products: list[dict], today: date) -> Parsed 
         oid = int(data["order_id"]) if data.get("order_id") else None
     except (KeyError, ValueError, TypeError, ArithmeticError):
         return None
-    return Parsed(data["intent"], lines, due or (today if lines else None), data.get("fulfilment") or None, oid,
-                  source="llm")
+    ful = data.get("fulfilment") if data.get("fulfilment") in ("pickup", "delivery") else None
+    return Parsed(data["intent"], lines, due or (today if lines else None), ful, oid, source="llm")
