@@ -67,7 +67,9 @@ def ready() -> JSONResponse:
         checks["error"] = type(e).__name__
     ok = checks.get("database") is True and checks.get("nl2sql_reader_role") is True \
         and not checks.get("migrations_pending")
-    return JSONResponse({"ready": ok, "checks": checks}, status_code=200 if ok else 503)
+    s = get_settings()
+    info = {"version": app.version, "llm": s.llm_provider, "stt": s.stt_provider}   # which engines run; no secrets
+    return JSONResponse({"ready": ok, "checks": checks, "info": info}, status_code=200 if ok else 503)
 
 
 if WEB.exists():

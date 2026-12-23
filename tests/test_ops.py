@@ -10,6 +10,7 @@ from app.obs import JsonFormatter, request_id
 @pytest.mark.db
 def test_ready_checks_db_role_and_migrations(client):
     r = client.get("/health/ready")
+    assert r.json()["info"]["llm"] == "rules" and "version" in r.json()["info"]
     assert r.status_code == 200 and r.json()["ready"] is True
     c = r.json()["checks"]
     assert c["database"] and c["nl2sql_reader_role"] and c["migrations_pending"] == []
