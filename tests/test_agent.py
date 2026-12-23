@@ -93,3 +93,10 @@ def test_na_discards_every_open_readback(app_conn):
     r = handle_turn(app_conn, RulesLLM(), CUST, "haan")
     assert r.data == {"error": "no_pending_quote"} and "kya chahiye" in r.reply
     assert handle_turn(app_conn, RulesLLM(), CUST, "nahi").reply.startswith("Theek hai ji")
+
+
+def test_shopkeeper_question_naming_a_product_is_a_data_question(app_conn):
+    r = handle_turn(app_conn, RulesLLM(), SHOP, "pichhle hafte kitna paneer bika?", nl2sql_conn=app_conn)
+    assert r.intent == "ask_data"
+    r = handle_turn(app_conn, RulesLLM(), SHOP, "sabse zyada paneer kis restaurant ne liya?", nl2sql_conn=app_conn)
+    assert r.intent == "ask_data" and "account se nahi" not in r.reply

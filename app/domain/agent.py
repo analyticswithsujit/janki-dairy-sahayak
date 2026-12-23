@@ -82,6 +82,10 @@ def handle_turn(conn: psycopg.Connection, llm: LLM, p: Principal, text: str, tod
     products = load_products(conn)
     parsed = _parse(llm, text, products, today)
     intent = parsed.intent
+    if intent == "place_order" and p.role is not Role.CUSTOMER:
+        # Staff never order through the assistant; "kis restaurant ne sabse zyada paneer liya?" names a
+        # product but is a question about the data.
+        intent = "ask_data"
 
     if intent in ("confirm", "deny") and p.role is Role.CUSTOMER:
         q = _pending_quote(conn, p.customer_id)
