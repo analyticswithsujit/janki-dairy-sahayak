@@ -46,15 +46,17 @@ def _error(llm: LLM, code: str, intent: str) -> TurnResult:
 
 
 def _parse(llm: LLM, text: str, products: list[dict], today: date) -> Parsed:
-    """LLM first when one is configured; the tested rules decide when it fails, shrugs, or misses context."""
+    """Rules first: they are fast, free and tested on everyday phrasings. The LLM (when configured)
+    only handles what the rules do not understand, and a failed or empty LLM answer changes nothing."""
     rules = rule_parse(text, products, today)
+    if rules.intent != "unknown":
+        return rules
     got = llm_parse(llm, text, products, today)
     if got is None or got.intent == "unknown":
         return rules
     if got.intent == "place_order" and not got.lines:
         # The LLM never sees the pending read-back, so "ghar par bhej do" can look like an empty order.
-        return rules if rules.intent != "unknown" else Parsed("modify_order", due_date=got.due_date,
-                                                              fulfilment=got.fulfilment, source="llm")
+        return Parsed("modify_order", due_date=got.due_date, fulfilment=got.fulfilment, source="llm")
     return got
 
 

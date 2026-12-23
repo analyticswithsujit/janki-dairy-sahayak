@@ -135,7 +135,9 @@ class Reply:
 
 def phrase(llm: LLM, intent: str, facts: dict, language: str = "hinglish") -> Reply:
     draft = template(intent, facts)
-    if intent in ("error", "smalltalk", "not_understood"):
+    # The read-back and the confirmation are what the customer says "haan" to: every line, the
+    # total and the day must be there word for word, so they always use the checked template.
+    if intent in ("error", "smalltalk", "not_understood", "quote_readback", "order_confirmed"):
         return Reply(draft, "template", True, [])
     out = llm.chat(STYLE, json.dumps({"language": language, "draft": draft, "facts": facts},
                                      ensure_ascii=False, default=str) +

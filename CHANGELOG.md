@@ -16,7 +16,8 @@ All notable changes. Dates are IST.
 
 ### Added
 - Hosted speech-to-text (`STT_PROVIDER=openai_compat`, e.g. Groq) for small hosts; Render + Neon deploy.
-- Optional hosted LLM reuses the Groq STT key; the tested rules still decide when it is unsure.
+- Hosted LLM on the live demo (Groq free tier, reuses the STT key) for phrasings the rules don't
+  understand. Rules first; read-backs and confirmations always use the checked template.
 
 ## [0.3.0] - 2026-12-21: production hardening
 
